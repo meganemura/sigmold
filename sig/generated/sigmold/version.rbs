@@ -1,0 +1,5 @@
+# Generated from lib/sigmold/version.rb with RBS::Inline
+
+module Sigmold
+  VERSION: String
+end

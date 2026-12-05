@@ -1,0 +1,52 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "rbs"
+
+module Sigmold
+  # Compares the public methods a loaded namespace has with the public
+  # methods its signatures declare, so a reader of sig/ sees every entry
+  # point and only those. A method counts on the Ruby side only when its
+  # source is under +lib+, which leaves out what Struct and Data define.
+  module SurfaceCheck
+    Gap = Data.define(
+      :method, #: String
+      :where   #: :only_in_lib | :only_in_sig
+    )
+
+    # @rbs namespace: Module
+    # @rbs sig: Array[String]
+    # @rbs lib: String
+    # @rbs return: Array[Gap]
+    def self.gaps(namespace, sig:, lib:)
+      rbs = Object.const_get(:RBS) #: untyped
+      loader = rbs::EnvironmentLoader.new
+      sig.each { loader.add(path: Pathname(_1)) }
+      env = rbs::Environment.from_loader(loader).resolve_type_names
+      builder = rbs::DefinitionBuilder.new(env:)
+      lib = File.expand_path(lib)
+      modules(namespace).flat_map do |mod|
+        name = rbs::TypeName.parse("::#{mod.name}")
+        next [Gap.new(method: mod.name.to_s, where: :only_in_lib)] unless env.class_decls.key?(name)
+
+        [["#", mod, builder.build_instance(name)], [".", mod.singleton_class, builder.build_singleton(name)]].flat_map do |mark, owner, definition|
+          ruby = owner.public_instance_methods(false).select { (owner.instance_method(_1).source_location&.first || "").start_with?(lib) }
+          declared = definition.methods.select { |_, m| m.public? && m.defined_in == name }.keys
+          hidden = declared.select { owner.private_method_defined?(_1) || owner.protected_method_defined?(_1) }
+          (ruby - declared - [:initialize]).map { Gap.new(method: "#{mod.name}#{mark}#{_1}", where: :only_in_lib) } +
+            hidden.map { Gap.new(method: "#{mod.name}#{mark}#{_1}", where: :only_in_sig) }
+        end
+      end
+    end
+
+    # @rbs mod: Module
+    # @rbs return: Array[Module]
+    def self.modules(mod, seen = Set.new) #: Array[Module]
+      return [] if seen.include?(mod)
+
+      seen << mod
+      inner = mod.constants(false).filter_map { mod.const_get(_1) rescue nil }.grep(Module) #: Array[Module]
+      [mod, *inner.select { _1.name&.start_with?("#{mod.name}::") }.flat_map { modules(_1, seen) }]
+    end
+  end
+end

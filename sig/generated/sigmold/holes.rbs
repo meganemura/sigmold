@@ -1,0 +1,49 @@
+# Generated from lib/sigmold/holes.rb with RBS::Inline
+
+module Sigmold
+  # Lists the holes of a project, each with the type it must become and the
+  # local variables in scope there, as Steep infers them. It reads Steep's
+  # own type check service, which is not a public API, so this file is the
+  # one place that touches it.
+  module Holes
+    class Found < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader wanted(): String?
+
+      attr_reader locals(): Hash[String, String]
+
+      attr_reader self_type(): String
+
+      def self.new: (String path, Integer line, String name, String? wanted, Hash[String, String] locals, String self_type) -> instance
+                  | (path: String, line: Integer, name: String, wanted: String?, locals: Hash[String, String], self_type: String) -> instance
+
+      def self.members: () -> [ :path, :line, :name, :wanted, :locals, :self_type ]
+
+      def members: () -> [ :path, :line, :name, :wanted, :locals, :self_type ]
+    end
+
+    # @rbs root: String
+    # @rbs return: Array[Found]
+    def self.find: (String root) -> Array[Found]
+
+    # @rbs return: Array[Found]
+    def self.in_file: (untyped service, untyped target, untyped path, untyped typing, untyped text) -> Array[Found]
+
+    # `Sigmold.hole(...)` or a bare `hole(...)`.
+    def self.hole_call?: (untyped node) -> bool
+
+    def self.covers?: (untyped error, untyped range) -> bool
+
+    # The type environment at one position, as the editor's hover sees it.
+    def self.context_at: (untyped service, untyped target, untyped path, untyped text, untyped position) -> untyped
+
+    # @rbs found: Array[Found]
+    # @rbs return: String
+    def self.report: (Array[Found] found) -> String
+  end
+end

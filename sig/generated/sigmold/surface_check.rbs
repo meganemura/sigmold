@@ -1,0 +1,32 @@
+# Generated from lib/sigmold/surface_check.rb with RBS::Inline
+
+module Sigmold
+  # Compares the public methods a loaded namespace has with the public
+  # methods its signatures declare, so a reader of sig/ sees every entry
+  # point and only those. A method counts on the Ruby side only when its
+  # source is under +lib+, which leaves out what Struct and Data define.
+  module SurfaceCheck
+    class Gap < Data
+      attr_reader method(): String
+
+      attr_reader where(): :only_in_lib | :only_in_sig
+
+      def self.new: (String method, :only_in_lib | :only_in_sig where) -> instance
+                  | (method: String, where: :only_in_lib | :only_in_sig) -> instance
+
+      def self.members: () -> [ :method, :where ]
+
+      def members: () -> [ :method, :where ]
+    end
+
+    # @rbs namespace: Module
+    # @rbs sig: Array[String]
+    # @rbs lib: String
+    # @rbs return: Array[Gap]
+    def self.gaps: (Module namespace, sig: Array[String], lib: String) -> Array[Gap]
+
+    # @rbs mod: Module
+    # @rbs return: Array[Module]
+    def self.modules: (Module mod, ?untyped seen) -> Array[Module]
+  end
+end

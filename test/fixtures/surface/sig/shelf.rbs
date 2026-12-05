@@ -1,0 +1,8 @@
+module Shelf
+  def self.count: () -> Integer
+  def self.helper: () -> Integer
+
+  class Item < Data
+    attr_reader name: String
+  end
+end

@@ -1,0 +1,23 @@
+# Generated from lib/shop.rb with RBS::Inline
+
+# rbs_inline: enabled
+class Item < Data
+  attr_reader name(): String
+
+  attr_reader price(): Integer
+
+  def self.new: (String name, Integer price) -> instance
+              | (name: String, price: Integer) -> instance
+
+  def self.members: () -> [ :name, :price ]
+
+  def members: () -> [ :name, :price ]
+end
+
+class Cart
+  # @rbs (Array[Item], Integer?) -> Integer
+  def total: (Array[Item], Integer?) -> Integer
+
+  # @rbs (Array[Item]) -> Hash[String, Integer]
+  def index: (Array[Item]) -> Hash[String, Integer]
+end

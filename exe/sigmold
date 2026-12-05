@@ -1,0 +1,92 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# sigmold holes   [DIR] [--json]
+#   Lists each hole with the type it must become and the variables in scope.
+#   Exit 1 while a hole is left.
+# sigmold surface NAMESPACE [--require FEATURE] [--sig DIR]...
+#   Lists public methods that lib/ has and sig/ does not declare, and
+#   methods sig/ declares public that lib/ keeps private. Exit 1 on a gap.
+# sigmold hide    FILE --sig SIG --into DIR
+#   Copies this checkout to DIR without FILE, with SIG cut to its public
+#   surface, and prints the brief for the agent that rewrites FILE.
+# sigmold gaps   --explorer E.rb --root MOD --const CLASS LABEL=PATH... [--runs N] [--seed S] [--free FILE]
+#   The first LABEL=PATH is the original. Exit 1 when a difference is left.
+
+$LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
+require "sigmold"
+require "optparse"
+require "fileutils"
+
+command = ARGV.shift
+options = { runs: 2000, seed: 1, free: nil }
+parser = OptionParser.new do |o|
+  o.on("--sig PATH") { options[:sig] = _1; (options[:sigs] ||= []) << _1 }
+  o.on("--require FEATURE") { options[:require] = _1 }
+  o.on("--into DIR") { options[:into] = _1 }
+  o.on("--explorer PATH") { options[:explorer] = _1 }
+  o.on("--root NAME") { options[:root] = _1 }
+  o.on("--const NAME") { options[:const] = _1 }
+  o.on("--runs N", Integer) { options[:runs] = _1 }
+  o.on("--seed N", Integer) { options[:seed] = _1 }
+  o.on("--free PATH") { options[:free] = _1 }
+  o.on("--json") { options[:json] = true }
+end
+rest = parser.parse(ARGV)
+
+case command
+when "holes"
+  require "sigmold/holes"
+  require "json"
+  found = Sigmold::Holes.find(rest.fetch(0, "."))
+  if options[:json]
+    puts JSON.pretty_generate(found.map(&:to_h))
+  else
+    print Sigmold::Holes.report(found)
+  end
+  exit(found.empty? ? 0 : 1)
+when "surface"
+  require "sigmold/surface_check"
+  namespace = rest.fetch(0) { abort "sigmold surface: name the namespace, such as QuintDriver" }
+  $LOAD_PATH.unshift(File.expand_path("lib"))
+  require(options[:require] || namespace.gsub(/([a-z\d])([A-Z])/, '_').downcase)
+  dirs = options[:sigs] || ["sig"]
+  gaps = Sigmold::SurfaceCheck.gaps(Object.const_get(namespace), sig: dirs, lib: "lib")
+  gaps.each { puts "#{_1.method}: #{_1.where == :only_in_lib ? 'public in lib/, not in sig/' : 'public in sig/, private in lib/'}" }
+  puts "the surface matches" if gaps.empty?
+  exit(gaps.empty? ? 0 : 1)
+when "hide"
+  file = rest.fetch(0) { abort "sigmold hide: name the file to hide" }
+  into = options[:into] or abort "sigmold hide: --into DIR"
+  sig = options[:sig] or abort "sigmold hide: --sig PATH"
+  abort "sigmold hide: #{into} exists" if File.exist?(into)
+  FileUtils.mkdir_p(into)
+  files = `git ls-files -z`.split("\0")
+  abort "sigmold hide: run it in a git checkout" unless $?.success?
+  files.each do |f|
+    next if f == file || !File.file?(f)
+
+    FileUtils.mkdir_p(File.join(into, File.dirname(f)))
+    FileUtils.cp(f, File.join(into, f))
+  end
+  public_sig = Sigmold::Surface.public_only(File.read(sig))
+  File.write(File.join(into, sig), public_sig)
+  puts Sigmold::Surface.brief(file, sig, into)
+when "gaps"
+  %i[explorer root const].each { abort "sigmold gaps: --#{_1}" unless options[_1] }
+  load File.expand_path(options[:explorer])
+  explorer = Object.const_get(:Explorer)
+  impls = rest.map do |pair|
+    label, path = pair.split("=", 2)
+    abort "sigmold gaps: write LABEL=PATH, not #{pair}" unless path
+    Sigmold::Impl.new(label, path, root: options[:root], const: options[:const])
+  end
+  abort "sigmold gaps: give the original and at least one rewrite" if impls.size < 2
+  free = options[:free] && File.exist?(options[:free]) ? File.readlines(options[:free], chomp: true).reject(&:empty?) : []
+  found = Sigmold::Comparison.new(explorer, impls, free:).run(runs: options[:runs], seed: options[:seed])
+  print Sigmold.report(found, impls, runs: options[:runs])
+  exit(found.empty? ? 0 : 1)
+else
+  warn File.read(__FILE__).lines.grep(/^# sigmold|^#   /).join
+  exit 2
+end

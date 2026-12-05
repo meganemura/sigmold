@@ -1,0 +1,20 @@
+# Generated from lib/sigmold/surface.rb with RBS::Inline
+
+module Sigmold
+  # Cuts an RBS file down to what callers see, so the rewriting agent does
+  # not inherit the original's private shape, and writes its brief.
+  module Surface
+    # Drops instance variable declarations and everything after a bare
+    # `private` line in each class body. A `private def` line goes too.
+    #
+    # @rbs rbs: String
+    # @rbs return: String
+    def self.public_only: (String rbs) -> String
+
+    # @rbs file: String
+    # @rbs sig: String
+    # @rbs into: String
+    # @rbs return: String
+    def self.brief: (String file, String sig, String into) -> String
+  end
+end

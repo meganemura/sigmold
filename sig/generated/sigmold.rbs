@@ -1,0 +1,100 @@
+# Generated from lib/sigmold.rb with RBS::Inline
+
+module Sigmold
+  # One implementation of the class, loaded under a module of its own so
+  # several versions of the same file live in one process.
+  class Impl
+    attr_reader label: String
+
+    attr_reader klass: untyped
+
+    # +root+ is the top-level module the file opens, such as "QuintDriver";
+    # +const+ is the class path below it, such as "Hold".
+    #
+    # @rbs label: String
+    # @rbs path: String
+    # @rbs root: String
+    # @rbs const: String
+    def initialize: (String label, String path, root: String, const: String) -> void
+
+    # An error message names the module it was raised in; take that off so
+    # two implementations compare by what they say.
+    #
+    # @rbs value: untyped
+    # @rbs return: untyped
+    def plain: (untyped value) -> untyped
+  end
+
+  # Where two implementations first disagree on one operation sequence.
+  class Difference < Data
+    attr_reader key(): String
+
+    attr_reader ops(): Array[untyped]
+
+    attr_reader seen(): Hash[String, untyped]
+
+    def self.new: (String key, Array[untyped] ops, Hash[String, untyped] seen) -> instance
+                | (key: String, ops: Array[untyped], seen: Hash[String, untyped]) -> instance
+
+    def self.members: () -> [ :key, :ops, :seen ]
+
+    def members: () -> [ :key, :ops, :seen ]
+  end
+
+  # Runs an explorer against implementations and collects the differences.
+  class Comparison
+    # @rbs explorer: untyped
+    # @rbs impls: Array[Impl]
+    # @rbs free: Array[String]
+    def initialize: (untyped explorer, Array[Impl] impls, ?free: Array[String]) -> void
+
+    # Groups by key; each group keeps its shortest shrunk case.
+    #
+    # @rbs runs: Integer
+    # @rbs seed: Integer
+    # @rbs return: Hash[String, Array[Difference]]
+    def run: (runs: Integer, seed: Integer) -> Hash[String, Array[Difference]]
+
+    # @rbs ops: Array[untyped]
+    # @rbs return: Difference?
+    def differ: (Array[untyped] ops) -> Difference?
+
+    private
+
+    # @rbs impl: Impl
+    # @rbs ops: Array[untyped]
+    # @rbs return: untyped
+    def observe: (Impl impl, Array[untyped] ops) -> untyped
+
+    # The key names the first step where the observations part, and which
+    # implementations agree there, so one key is one question for the owner.
+    #
+    # @rbs seen: Hash[String, untyped]
+    # @rbs return: String
+    def key_of: (Hash[String, untyped] seen) -> String
+
+    # Drops operations one at a time while the same difference remains.
+    #
+    # @rbs diff: Difference
+    # @rbs return: Difference
+    def shrink: (Difference diff) -> Difference
+  end
+
+  # Writes the report: one section per key, most frequent first, with the
+  # shrunk operations and what each implementation did.
+  #
+  # @rbs found: Hash[String, Array[Difference]]
+  # @rbs impls: Array[Impl]
+  # @rbs runs: Integer
+  # @rbs return: String
+  def self.report: (Hash[String, Array[Difference]] found, Array[Impl] impls, runs: Integer) -> String
+
+  # The first label is the original. When every rewrite agrees and only the
+  # original differs, the original may hold an accident; when rewrites
+  # disagree with each other, the spec is open.
+  #
+  # @rbs key: String
+  # @rbs impls: Array[Impl]
+  # @rbs return: String
+  def self.triage: (String key, Array[Impl] impls) -> String
+end
