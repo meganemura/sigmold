@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- The README says how a project gets the type of `Sigmold.hole`: `library "sigmold"` in the Steepfile.
+- `sigmold deps` lists the classes each public signature names and exits 1 on a cycle; `sigmold review` shows the dependencies that came or went.
+- A signature marks a step free with `%a{sigmold:free: <step>}` above a class or module, or `%a{sigmold:free: <outcome>}` on a method; `gaps` and `pour` leave it out, with any argument it could not build. A free step matches whichever versions part there.
+- `sigmold gaps` asks each question in plain words: the calls, what each group of versions did, a test that makes each answer the contract, and the line that leaves it free.
+- `sigmold review [BASE [HEAD]]` shows the diff of the public part of `sig/` and of the tests, and only names the code and the private parts that changed.
 - `sigmold pour` lets the agent declare its private parts in the signature after a `private` line, and does not count a rewrite that changes the public part.
 - `sigmold gaps` reports an argument that one version could not build under the question about the `new` that refused it, not as a question of its own.
 - `sigmold strict` no longer says a method is missing when `attr_reader`, `attr_writer`, or `attr_accessor` in Ruby defines it.

@@ -93,6 +93,31 @@ module Sigmold
   # @rbs return: String
   def self.report: (Hash[String, Array[Difference]] found, Array[Impl] impls, runs: Integer, ?explorer: untyped) -> String
 
+  # One question as its owner reads it: the calls, what each version did,
+  # and the test that makes each answer the contract, or the line that
+  # leaves it free. Each step is the same up to the last call, so only the
+  # last call's outcome differs.
+  #
+  # @rbs calls: Array[String]
+  # @rbs seen: Hash[String, untyped]
+  # @rbs key: String
+  # @rbs impls: Array[Impl]
+  # @rbs also: Array[String] -- runs the same split stops, already worded
+  # @rbs return: Array[String]
+  def self.question: (Array[String] calls, Hash[String, untyped] seen, String key, Array[Impl] impls, ?also: Array[String]) -> Array[String]
+
+  # @rbs call: String -- the last line as describe wrote it
+  # @rbs expr: String -- that line without an assignment
+  # @rbs seen: untyped
+  # @rbs return: String
+  def self.assertion: (String call, String expr, untyped seen) -> String
+
+  # A value a test can write as a literal. An object of the namespace is
+  # observed as its class name and readers, which is no literal.
+  #
+  # @rbs value: untyped
+  def self.plain?: (untyped value, ?top: untyped) -> bool
+
   # The last step of an observation, as a person reads it.
   #
   # @rbs seen: untyped

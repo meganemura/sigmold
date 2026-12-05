@@ -151,7 +151,10 @@ def test_the_explorer_gives_blocks_trailing_arguments_and_leaves_out_outside_typ
     text = Sigmold.report(found.slice("add -> raises ArgumentError: original | rewrite"), impls, runs: 300, explorer:)
 
     assert_includes text, "     cart = Shop::Cart.new\n     cart.add(Shop::Item.new("
-    assert_includes text, "   original: raises ArgumentError\n   rewrite: => :self\n"
+    assert_includes text, "   original: raises ArgumentError\n   rewrite: returns itself\n"
+    # Each answer comes with the test that makes it the contract.
+    assert_match(/^     like original:\n       cart = Shop::Cart.new\n       assert_raises\(ArgumentError\) \{ cart.add\(/, text)
+    assert_includes text, "   To leave it free, write this above the class in sig/:\n     %a{sigmold:free: add -> raises ArgumentError}\n"
   end
 
   def test_the_explorer_calls_a_module_and_compares_returned_objects_by_their_readers
@@ -163,6 +166,25 @@ def test_the_explorer_gives_blocks_trailing_arguments_and_leaves_out_outside_typ
 
     assert_equal ["hello -> returns: a | b", "name_of -> returns: a | b"], found.keys.sort
     assert_equal ['Greet.hello("")'], explorer.describe(found["hello -> returns: a | b"].first.ops)
+  end
+
+  def test_the_signature_marks_a_step_free_on_the_method_or_above_the_module
+    require "sigmold/explore"
+    dir = File.join(FIXTURES, "greet")
+    impls = %w[a b].map { Sigmold::Impl.new(_1, File.join(dir, "#{_1}.rb"), root: "Greet", const: "") }
+    rbs = File.read(File.join(dir, "greet.rbs"))
+    {
+      rbs.sub("  def self.hello:", "  %a{sigmold:free: returns} def self.hello:") => ["name_of -> returns: a | b"],
+      rbs.sub("module Greet", "%a{sigmold:free: name_of -> returns}\nmodule Greet") => ["hello -> returns: a | b"]
+    }.each do |text, left|
+      Dir.mktmpdir do |sig|
+        File.write(File.join(sig, "greet.rbs"), text)
+        explorer = Sigmold::Explore.new(Sigmold::Signature.new([sig]), "Greet", root: "Greet")
+        found = Sigmold::Comparison.new(explorer, impls, free: explorer.free).run(runs: 300, seed: 1)
+
+        assert_equal left, found.keys
+      end
+    end
   end
 
   def test_pour_hides_the_file_however_its_path_is_written

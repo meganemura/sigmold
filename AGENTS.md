@@ -4,7 +4,7 @@ Context for agents that work in this repository.
 
 ## What this is
 
-sigmold supports a loop where people shape a Ruby class first, in RBS signatures and tests, and a coding agent pours the code into `lib/` later.
+sigmold supports a loop where a coding agent shapes a Ruby class first, in RBS signatures and tests, and pours the code into `lib/` later. People review only the signatures and the tests (`review`).
 It checks the mold: holes left in the code (`holes`), ways code gets past its types (`strict`), whether `sig/` shows the real public surface (`surface`), whether the tests stay on that surface and cover it (`calls`), and where the signatures and tests do not yet decide what the code does (`pour` and `gaps`). `check` runs the first four.
 
 ## Layout
@@ -14,7 +14,7 @@ It checks the mold: holes left in the code (`holes`), ways code gets past its ty
 - `lib/sigmold/typecheck.rb` is the one file that touches Steep's type check service, which is not a public API. `holes.rb` and `strict.rb` read its typings.
 - `lib/sigmold/signature.rb` reads the public surface of a namespace from RBS. `surface_check.rb`, `calls.rb`, `strict.rb`, and `explore.rb` start from it.
 - `lib/sigmold/calls_recorder.rb` is loaded with `-r` into the test process that `calls` starts. It loads nothing else.
-- `lib/sigmold/explore.rb` draws the calls of `gaps` from a signature. `pour.rb` makes the hidden copies and runs the agent. `surface.rb` cuts an RBS file to its public surface. `check.rb` reads `sigmold.yml`.
+- `lib/sigmold/explore.rb` draws the calls of `gaps` from a signature. `pour.rb` makes the hidden copies and runs the agent. `review.rb` shows the public sig and test diff. `deps.rb` reads which classes a public signature names. `surface.rb` cuts an RBS file to its public surface. `check.rb` reads `sigmold.yml`.
 - `exe/sigmold` is the command. `examples/shop/` is a poured mold that CI checks with `sigmold check`. `examples/hold/explorer.rb` is an explorer written by hand for a Fiber-based class.
 - `test/fixtures/` holds one small project per check.
 

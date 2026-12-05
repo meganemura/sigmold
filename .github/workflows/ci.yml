@@ -45,6 +45,6 @@ jobs:
           awk -F, 'NR > 1 && $3 == "error" { print "Steep did not type check " $2; failed = 1 } END { exit failed }'
         shell: bash
       # sigmold holds itself and its example to what it checks.
-      - run: bundle exec exe/sigmold surface Sigmold --require sigmold/check --require sigmold/explore --require sigmold/pour
+      - run: bundle exec exe/sigmold surface Sigmold --require sigmold/check --require sigmold/explore --require sigmold/pour --require sigmold/review --require sigmold/deps
       - run: bundle exec ../../exe/sigmold check
         working-directory: examples/shop

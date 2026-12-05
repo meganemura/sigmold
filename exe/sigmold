@@ -15,6 +15,14 @@
 # sigmold calls   NAMESPACE [--sig DIR]... [--from DIR] -- TEST COMMAND
 #   Runs the tests and lists methods they call that sig/ does not declare
 #   public, and methods sig/ declares that no test calls.
+# sigmold review  [BASE [HEAD]] [--sig DIR]... [--tests DIR]...
+#   Shows what a person reviews from BASE (HEAD by default) to HEAD (the
+#   working tree by default): the public part of sig/, the tests, and the
+#   dependencies the public sig/ names. The code and the private parts of
+#   sig/ are only named.
+# sigmold deps    [--sig DIR]...
+#   Lists the classes each class's public signature names, and the cycles
+#   among them.
 # sigmold hide    FILE --sig SIG --into DIR
 #   Copies this checkout to DIR without FILE, with SIG cut to its public
 #   surface, and prints the brief for the agent that rewrites FILE.
@@ -47,6 +55,7 @@ parser = OptionParser.new do |o|
   o.on("--times N", Integer) { options[:times] = _1 }
   o.on("--test CMD") { options[:test] = _1 }
   o.on("--from DIR") { options[:from] = _1 }
+  o.on("--tests DIR") { (options[:tests] ||= []) << _1 }
   o.on("--json") { options[:json] = true }
   o.on("--messages") { options[:messages] = true }
 end
@@ -77,6 +86,7 @@ def gaps(options, labelled)
   impls = labelled.map { |label, path| Sigmold::Impl.new(label, path, root:, const: below) }
   abort "sigmold gaps: give the original and at least one rewrite" if impls.size < 2
   free = options[:free] && File.exist?(options[:free]) ? File.readlines(options[:free], chomp: true).reject(&:empty?) : []
+  free += explorer.free if explorer.respond_to?(:free)
   found = Sigmold::Comparison.new(explorer, impls, free:).run(runs: options[:runs], seed: options[:seed])
   puts "not explored, no value of its parameter types can be drawn: #{explorer.skipped.join(', ')}" if explorer.respond_to?(:skipped) && explorer.skipped.any?
   print Sigmold.report(found, impls, runs: options[:runs], explorer:)
@@ -116,6 +126,15 @@ when "calls"
   found = Sigmold::Calls.gaps(seen, Sigmold::Signature.new(options[:sigs] || ["sig"]), namespace)
   print Sigmold::Calls.report(found)
   exit(found.empty? ? 0 : 1)
+when "review"
+  require "sigmold/review"
+  print Sigmold::Review.report(base: rest.fetch(0, "HEAD"), head: rest[1], sig: options[:sigs] || ["sig"],
+                               tests: options[:tests] || %w[test spec])
+when "deps"
+  require "sigmold/deps"
+  edges = Sigmold::Deps.edges(Sigmold::Signature.new(options[:sigs] || ["sig"]))
+  print Sigmold::Deps.report(edges)
+  exit(Sigmold::Deps.cycles(edges).empty? ? 0 : 1)
 when "hide"
   require "sigmold/pour"
   file = rest.fetch(0) { abort "sigmold hide: name the file to hide" }

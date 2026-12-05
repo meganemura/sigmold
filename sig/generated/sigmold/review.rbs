@@ -1,0 +1,58 @@
+# Generated from lib/sigmold/review.rb with RBS::Inline
+
+module Sigmold
+  # Shows what a person reviews between two commits: the public part of the
+  # signatures and the tests. The code, and the private parts an agent
+  # declared for it, are named but not shown, because `check` and `pour`
+  # hold them to the mold.
+  module Review
+    # @rbs base: String
+    # @rbs head: String? -- nil reads the working tree
+    # @rbs sig: Array[String]
+    # @rbs tests: Array[String]
+    # @rbs lib: String
+    # @rbs return: String
+    def self.report: (base: String, ?head: String?, ?sig: Array[String], ?tests: Array[String], ?lib: String) -> String
+
+    # The dependencies the public signatures name that came or went, as
+    # `+ A -> B`, so a reviewer sees a new edge before the code that uses it.
+    #
+    # @rbs before: Hash[String, String]
+    # @rbs after: Hash[String, String]
+    # @rbs return: String
+    def self.uses: (Hash[String, String] before, Hash[String, String] after) -> String
+
+    # @rbs sig: Hash[String, String]
+    # @rbs return: Array[String]
+    def self.edges: (Hash[String, String] sig) -> Array[String]
+
+    # @rbs title: String
+    # @rbs text: String
+    # @rbs return: String
+    def self.section: (String title, String text) -> String
+
+    # The text of each file under +dirs+ at +rev+, or in the working tree.
+    #
+    # @rbs rev: String?
+    # @rbs dirs: Array[String]
+    # @rbs return: Hash[String, String]
+    def self.files: (String? rev, Array[String] dirs) -> Hash[String, String]
+
+    # @rbs before: Hash[String, String]
+    # @rbs after: Hash[String, String]
+    # @rbs return: Array[String]
+    def self.changed: (Hash[String, String] before, Hash[String, String] after) -> Array[String]
+
+    # A unified diff between two sets of files, with paths as the project
+    # names them.
+    #
+    # @rbs before: Hash[String, String]
+    # @rbs after: Hash[String, String]
+    # @rbs return: String
+    def self.diff: (Hash[String, String] before, Hash[String, String] after) -> String
+
+    # @rbs args: String
+    # @rbs return: String
+    def self.git: (*untyped args) -> String
+  end
+end

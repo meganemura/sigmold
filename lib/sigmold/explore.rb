@@ -25,6 +25,13 @@ module Sigmold
 
     attr_reader :skipped #: Array[String]
 
+    # The steps the signature leaves free, such as "new -> raises
+    # ArgumentError": `%a{sigmold:free: <step>}` above the class, or
+    # `%a{sigmold:free: <outcome>}` on a method, such as "returns".
+    attr_reader :free #: Array[String]
+
+    FREE = "sigmold:free:"
+
     # +const+ is the class to explore under its full name, such as
     # "Shop::Cart"; +root+ is the module the implementation file opens.
     #
@@ -51,6 +58,8 @@ module Sigmold
       # Zero-argument methods that return something: what an object of the
       # namespace shows when a call returns one.
       @readers = {} #: Hash[String, Array[Symbol]]
+      own = entries.flat_map { |e| e.annotations.filter_map { "#{op_name(e)} -> #{_1.delete_prefix(FREE).strip}" if _1.start_with?(FREE) } }
+      @free = signature.annotations_of(const).filter_map { _1.delete_prefix(FREE).strip if _1.start_with?(FREE) } + own
     end
 
     # @rbs random: Random

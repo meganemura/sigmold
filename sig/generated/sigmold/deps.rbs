@@ -1,0 +1,30 @@
+# Generated from lib/sigmold/deps.rb with RBS::Inline
+
+module Sigmold
+  # Reads which classes each class's public signature names, the way a
+  # reader of C++ headers read the includes. A class that names another in
+  # its public methods depends on it; a cycle means neither can be read,
+  # tested, or poured alone.
+  module Deps
+    # Each module or class the signatures declare, with the others of
+    # those signatures that its public methods name.
+    #
+    # @rbs signature: Signature
+    # @rbs return: Hash[String, Array[String]]
+    def self.edges: (Signature signature) -> Hash[String, Array[String]]
+
+    # @rbs node: untyped
+    # @rbs return: Array[String]
+    def self.names: (untyped node) -> Array[String]
+
+    # The cycles among +edges+, each from its smallest name.
+    #
+    # @rbs edges: Hash[String, Array[String]]
+    # @rbs return: Array[Array[String]]
+    def self.cycles: (Hash[String, Array[String]] edges) -> Array[Array[String]]
+
+    # @rbs edges: Hash[String, Array[String]]
+    # @rbs return: String
+    def self.report: (Hash[String, Array[String]] edges) -> String
+  end
+end

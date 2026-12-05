@@ -26,6 +26,53 @@ class ToolsTest < Minitest::Test
     assert_equal [["Shelf.extra", :only_in_lib], ["Shelf.helper", :only_in_sig]], gaps.map { [_1.method, _1.where] }.sort
   end
 
+  def test_review_shows_the_public_signature_and_the_tests_and_only_names_the_rest
+    require "sigmold/review"
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        write = ->(path, text) { FileUtils.mkdir_p(File.dirname(path)); File.write(path, text) }
+        system("git init -q . && git config user.email t@example.com && git config user.name t", exception: true)
+        write.("sig/a.rbs", "class A\n  def go: () -> Integer\nend\n")
+        write.("lib/a.rb", "class A\n  def go = 1\nend\n")
+        write.("test/a_test.rb", "# go\n")
+        system("git add -A && git commit -qm one", exception: true)
+        write.("sig/a.rbs", "class A\n  # Never below zero.\n  def go: () -> Integer\n  def b: () -> B\n\n  private\n\n  @n: Integer\n  def c: () -> C\nend\nclass B\nend\nclass C\nend\n")
+        write.("lib/a.rb", "class A\n  def go = @n = 1\nend\n")
+        write.("test/a_test.rb", "# go\n# not below zero\n")
+
+        report = Sigmold::Review.report(base: "HEAD")
+
+        assert_includes report, "+  # Never below zero.\n"
+        refute_includes report, "@n: Integer"
+        assert_includes report, "== what the public sig/ names\n+ A -> B\n\n=="
+        assert_includes report, "+# not below zero\n"
+        assert_match(/^== not for review.*\nlib\/a\.rb: changed\n\z/, report)
+      end
+    end
+  end
+
+  def test_deps_lists_what_each_public_signature_names_and_its_cycles
+    require "sigmold/deps"
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "a.rbs"), <<~RBS)
+        class A
+          def b: (Array[B]) -> void
+          def self.c: () -> C?
+        end
+        class B
+          def a: () { (A) -> void } -> void
+        end
+        class C
+          private def a: () -> A
+        end
+      RBS
+      edges = Sigmold::Deps.edges(Sigmold::Signature.new([dir]))
+
+      assert_equal({ "A" => %w[B C], "B" => ["A"], "C" => [] }, edges.transform_values(&:sort))
+      assert_equal "A -> B, C\nB -> A\nC -> (nothing)\ncycle: A -> B -> A\n", Sigmold::Deps.report(edges)
+    end
+  end
+
   def test_a_hole_raises_and_absurd_refuses_the_case_it_rules_out
     assert_raises(NotImplementedError) { Sigmold.hole("x") }
     error = assert_raises(ArgumentError) { Sigmold.absurd(:green) }

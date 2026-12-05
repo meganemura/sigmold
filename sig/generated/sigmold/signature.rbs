@@ -58,6 +58,13 @@ module Sigmold
     # @rbs entry: Entry
     def own?: (Entry entry) -> bool
 
+    # The annotations written above a class or module, in every file
+    # that opens it.
+    #
+    # @rbs name: String
+    # @rbs return: Array[String]
+    def annotations_of: (String name) -> Array[String]
+
     # @rbs name: String
     def class_named?: (String name) -> bool
 
@@ -87,6 +94,10 @@ module Sigmold
     # @rbs name: String
     # @rbs return: untyped
     def type_name: (String name) -> untyped
+
+    # @rbs entry: untyped
+    # @rbs return: Array[untyped]
+    def decls: (untyped entry) -> Array[untyped]
 
     # @rbs kind: untyped
     def class?: (untyped kind) -> bool

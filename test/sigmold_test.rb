@@ -67,6 +67,13 @@ class SigmoldTest < Minitest::Test
     assert_match(/^\d\. \[1\] an argument of lt\?/, report)
   end
 
+  def test_a_test_for_an_answer_writes_a_literal_only_for_a_plain_value
+    assert_equal 'assert_equal(["", ""], W.lines("\n"))', Sigmold.assertion('W.lines("\n")', 'W.lines("\n")', [[:lines, :ok, ["", ""]]])
+    assert_equal "assert_nil(c.get(1))", Sigmold.assertion("c.get(1)", "c.get(1)", [[:get, :ok, nil]])
+    assert_equal "assert_raises(ArgumentError) { C.new(0) }", Sigmold.assertion("c = C.new(0)", "C.new(0)", [[:new, :err, "ArgumentError"]])
+    assert_equal "c.item  # returns #{["Shop::Item", { name: "a" }].inspect}", Sigmold.assertion("c.item", "c.item", [[:item, :ok, ["Shop::Item", { name: "a" }]]])
+  end
+
   def test_the_public_surface_drops_private_methods_and_instance_variables
     rbs = <<~RBS
       class Hold

@@ -1,18 +1,18 @@
 # sigmold
 
 Shape a Ruby class first, in RBS signatures and tests, and pour the code in later.
-sigmold checks the mold, so people can write and review only `sig/` and the tests, and a coding agent can write `lib/`.
+Coding agents write all of it: `sig/`, the tests, and `lib/`. People review only `sig/` and the tests, and sigmold checks that `lib/` stays in that mold.
 
 ## The loop
 
-1. Write the signature in `sig/` and the tests. Leave each body as `Sigmold.hole("name")`.
+1. The agent writes the signature in `sig/` and the tests, and leaves each body as `Sigmold.hole("name")`. A person reviews them with `sigmold review`.
 2. `sigmold holes` tells the agent the type each hole must become and the variables in scope.
 3. When the holes are filled, `sigmold check` must pass. It holds the code to the mold:
    - **holes**: no hole is left.
    - **strict**: nothing lets the code past its types.
    - **surface**: `sig/` shows every public method of `lib/`, and only those.
    - **calls**: the tests pass, call only what `sig/` declares, and call all of it.
-4. `sigmold pour` asks whether the mold decides the code. It hides the file, has an agent write it again from `sig/` and the tests alone, and runs the same random calls on the original and on each rewrite. Each place where they part is a question for the owner: make it a contract (add a test), or mark it free.
+4. `sigmold pour` asks whether the mold decides the code. It hides the file, has an agent write it again from `sig/` and the tests alone, and runs the same random calls on the original and on each rewrite. Each place where they part is a question for the owner, with the calls in Ruby and what each version did: make it a contract (the report offers the test for each answer; the agent adds it, and the owner reviews it), or mark it free.
 
 ## Commands
 
@@ -30,7 +30,9 @@ sigmold checks the mold, so people can write and review only `sig/` and the test
 - `sigmold surface NAMESPACE` lists public methods that `lib/` has and `sig/` does not declare, and methods that `sig/` declares public while `lib/` keeps them private. rbs-inline does not read `private_class_method :name`, so this happens.
 - `sigmold calls NAMESPACE -- TEST COMMAND` runs the tests and lists the methods of NAMESPACE they call that `sig/` does not declare public, and the declared methods no test calls. Mark one that needs no test `%a{sigmold:untested}`.
 - `sigmold pour FILE --sig SIG --agent CMD --into DIR --test CMD --const CLASS [--times N]` writes FILE again N times (2 by default), each in a copy of the checkout without FILE and with SIG cut to its public surface. CMD gets the brief on its standard input and in `SIGMOLD_BRIEF`. The agent may declare its private parts in SIG after a `private` line, so its code can pass `strict`; a rewrite that changes the public part does not count. The rewrites that pass the tests are compared as `gaps` does: with the original, or with each other when FILE is still all holes.
-- `sigmold gaps --const CLASS original=PATH rewrite=PATH...` runs the same random calls on each version and groups where they part. The calls come from the signature: `new`, then public instance and singleton methods with values drawn from their parameter types (a module gets only its own methods). A returned object of the namespace counts by what its readers return. An error counts by its class; add `--messages` to compare its message too. Put a key you leave free in `--free FILE`. `--explorer E.rb` replaces the drawn calls with your own.
+- `sigmold gaps --const CLASS original=PATH rewrite=PATH...` runs the same random calls on each version and groups where they part. The calls come from the signature: `new`, then public instance and singleton methods with values drawn from their parameter types (a module gets only its own methods). A returned object of the namespace counts by what its readers return. An error counts by its class; add `--messages` to compare its message too. A step you leave free is written in the signature, so the reviewer sees it next to the contract: `%a{sigmold:free: new -> raises ArgumentError}` above the class, or `%a{sigmold:free: returns}` on a method. `--free FILE` still takes keys or steps, one per line. `--explorer E.rb` replaces the drawn calls with your own.
+- `sigmold review [BASE [HEAD]] [--sig DIR]... [--tests DIR]...` shows what a person reviews from BASE (`HEAD` by default) to HEAD (the working tree by default): the diff of the public part of `sig/` and of the tests (`test/` and `spec/` by default). It also lists the dependencies the public signatures name that came or went, such as `+ Shop::Cart -> Shop::Coupon`. It only names a changed file of `lib/`, and a signature whose private part alone changed.
+- `sigmold deps [--sig DIR]...` lists the classes each class's public signature names, the way a reader of C++ headers reads the includes, and exits 1 on a cycle among them.
 - `sigmold hide FILE --sig SIG --into DIR` makes the copy `pour` gives the agent, and prints the brief.
 
 Each command exits 1 when it finds something, so CI can require none.
@@ -47,20 +49,32 @@ rewrite2: written, tests pass (/tmp/pour/rewrite2/lib/shop.rb)
 
 2000 runs, 56 differ, 1 questions
 
-1. [56] total -> returns: original | rewrite1=rewrite2
-   the rewrites agree and the original differs: check the original
+1. What should the last line do? 56 runs part here.
      cart = Shop::Cart.new
      cart.add(Shop::Item.new(name: "b", price: 7), 8)
      cart.add(Shop::Item.new(name: "b", price: -1), 12)
      cart.total
    original: => -20
-   rewrite1: => 44
-   rewrite2: => 44
+   rewrite1, rewrite2: => 44
+   the rewrites agree and the original differs: check the original
+   To make one the contract, a test:
+     like original:
+       cart = Shop::Cart.new
+       cart.add(Shop::Item.new(name: "b", price: 7), 8)
+       cart.add(Shop::Item.new(name: "b", price: -1), 12)
+       assert_equal(-20, cart.total)
+     like rewrite1, rewrite2:
+       cart = Shop::Cart.new
+       cart.add(Shop::Item.new(name: "b", price: 7), 8)
+       cart.add(Shop::Item.new(name: "b", price: -1), 12)
+       assert_equal(44, cart.total)
+   To leave it free, write this above the class in sig/:
+     %a{sigmold:free: total -> returns}
 ```
 
 The signature said "adding an item already in the cart adds to its quantity", but not what "the same item" is.
 The original keyed lines by name and kept the newest price; both agents keyed them by the whole item.
-The owner chose the agents' reading, wrote it into the signature, and added a test.
+The owner chose the agents' reading. An agent wrote it into the signature and added the test the report offered, and the owner reviewed them with `sigmold review`.
 Three more rewrites then matched the original on all 3000 runs: the mold decides this class.
 
 ## In the code
@@ -86,6 +100,6 @@ Steep 2.1 does not type check `case/in`, so write exhaustive branches with `case
 
 ## Requirements
 
-Ruby 3.3 or later. `holes`, `strict`, and `check` read Steep's type check service, so the project needs `steep` in its bundle. `surface`, `calls`, and `gaps` need `rbs`, which comes with Steep. sigmold itself has no runtime dependency.
+Ruby 3.3 or later. Put `sigmold` in the project's bundle and add `library "sigmold"` to the Steepfile target, so Steep knows the type of `Sigmold.hole`; the gem ships its signatures. `holes`, `strict`, and `check` read Steep's type check service, so the project needs `steep` in its bundle. `surface`, `calls`, and `gaps` need `rbs`, which comes with Steep. sigmold itself has no runtime dependency.
 
 [Japanese](README.ja.md)

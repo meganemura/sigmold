@@ -25,6 +25,13 @@ module Sigmold
 
     attr_reader skipped: Array[String]
 
+    # The steps the signature leaves free, such as "new -> raises
+    # ArgumentError": `%a{sigmold:free: <step>}` above the class, or
+    # `%a{sigmold:free: <outcome>}` on a method, such as "returns".
+    attr_reader free: Array[String]
+
+    FREE: ::String
+
     # +const+ is the class to explore under its full name, such as
     # "Shop::Cart"; +root+ is the module the implementation file opens.
     #

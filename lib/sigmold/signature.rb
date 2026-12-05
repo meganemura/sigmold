@@ -53,8 +53,7 @@ module Sigmold
     def own_modules
       dirs = @dirs.map { File.expand_path(_1) }
       @env.class_decls.filter_map do |name, entry|
-        decls = entry.respond_to?(:each_decl) ? entry.each_decl.to_a : entry.decls.map(&:decl) # rbs 3 keeps them in decls
-        files = decls.map { _1.location&.buffer&.name.to_s }
+        files = decls(entry).map { _1.location&.buffer&.name.to_s }
         name.to_s.delete_prefix("::") if files.any? { |f| dirs.any? { File.expand_path(f).start_with?("#{_1}/") } }
       end.sort
     end
@@ -66,6 +65,15 @@ module Sigmold
     def own?(entry) #: bool
       file = entry.location.to_s.sub(/:\d+\z/, "")
       @dirs.any? { |dir| (full = File.expand_path(dir)) == File.expand_path(file) || File.expand_path(file).start_with?("#{full}/") }
+    end
+
+    # The annotations written above a class or module, in every file
+    # that opens it.
+    #
+    # @rbs name: String
+    # @rbs return: Array[String]
+    def annotations_of(name)
+      decls(@env.class_decls.fetch(type_name(name))).flat_map { _1.annotations.map(&:string) }
     end
 
     # @rbs name: String
@@ -127,6 +135,12 @@ module Sigmold
     # @rbs return: untyped
     def type_name(name)
       Object.const_get(:RBS)::TypeName.parse("::#{name}")
+    end
+
+    # @rbs entry: untyped
+    # @rbs return: Array[untyped]
+    def decls(entry)
+      entry.respond_to?(:each_decl) ? entry.each_decl.to_a : entry.decls.map(&:decl) # rbs 3 keeps them in decls
     end
 
     # @rbs kind: untyped

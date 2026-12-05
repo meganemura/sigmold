@@ -84,13 +84,18 @@ module Sigmold
     def run(runs:, seed:)
       random = Random.new(seed)
       found = Hash.new { |h, k| h[k] = [] } #: Hash[String, Array[Difference]]
+      freed = [] #: Array[String]
       runs.times do
         ops = @explorer.plan(random)
         diff = differ(ops) or next
-        next if @free.include?(diff.key)
+        # A free step frees it whichever versions part there.
+        step, split = diff.key.split(": ", 2)
+        next freed << split.to_s if @free.include?(diff.key) || @free.include?(step)
 
         found[diff.key] << diff
       end
+      # An argument a freed step could not build is free with it.
+      found.reject! { |key, _| key.start_with?(FOLLOWS) && freed.include?(key.split(": ", 2).last) }
       found.transform_values { |cases| [shrink(cases.min_by { _1.ops.inspect.size } || raise)] + cases.drop(1) }
     end
 
@@ -177,22 +182,87 @@ module Sigmold
     lines = ["#{runs} runs, #{found.values.sum(&:size)} differ, #{asked.size} questions"]
     asked.sort_by { -_2.size }.each_with_index do |(key, cases), n|
       first = cases.first or next
-      lines << "" << "#{n + 1}. [#{cases.size}] #{key}"
-      lines << "   #{triage(key, impls)}"
+      also = follows.select { split.(_1) == split.(key) }.map do |k|
+        "   the same split stops #{found.fetch(k).size} more runs: #{k.split(': ', 2).first}"
+      end
       if explorer.respond_to?(:describe)
-        # Each step is the same up to the last call, so only the last call's
-        # outcome differs; print the calls as Ruby and that outcome.
-        explorer.describe(first.ops).each { lines << "     #{_1}" }
-        first.seen.each { |label, seen| lines << "   #{label}: #{outcome(seen)}" }
+        lines << "" << "#{n + 1}. What should the last line do? #{cases.size} runs part here."
+        lines.concat(question(explorer.describe(first.ops), first.seen, key, impls, also:))
       else
+        lines << "" << "#{n + 1}. [#{cases.size}] #{key}"
+        lines << "   #{triage(key, impls)}"
         lines << "   ops: #{first.ops.inspect}"
         first.seen.each { |label, seen| lines << "   #{label}: #{seen.inspect}" }
-      end
-      follows.select { split.(_1) == split.(key) }.each do |k|
-        lines << "   the same split stops #{found.fetch(k).size} more runs: #{k.split(': ', 2).first}"
+        lines.concat(also)
       end
     end
     lines.join("\n") + "\n"
+  end
+
+  # One question as its owner reads it: the calls, what each version did,
+  # and the test that makes each answer the contract, or the line that
+  # leaves it free. Each step is the same up to the last call, so only the
+  # last call's outcome differs.
+  #
+  # @rbs calls: Array[String]
+  # @rbs seen: Hash[String, untyped]
+  # @rbs key: String
+  # @rbs impls: Array[Impl]
+  # @rbs also: Array[String] -- runs the same split stops, already worded
+  # @rbs return: Array[String]
+  def self.question(calls, seen, key, impls, also: [])
+    answers = seen.group_by { |_, s| outcome(s) }.map { |text, pairs| [pairs.map(&:first), text, pairs.first&.last] }
+    *setup, last = calls
+    expr = last.to_s.sub(/\A\w+ = /, "")
+    [
+      *calls.map { "     #{_1}" },
+      *answers.map { |labels, text, _| "   #{labels.join(', ')}: #{text}" },
+      "   #{triage(key, impls)}",
+      *also,
+      "   To make one the contract, a test:",
+      *answers.flat_map do |labels, _, s|
+        ["     like #{labels.join(', ')}:", *setup.map { "       #{_1}" }, "       #{assertion(last.to_s, expr, s)}"]
+      end,
+      "   To leave it free, write this above the class in sig/:",
+      "     %a{sigmold:free: #{key.split(': ', 2).first}}"
+    ]
+  end
+
+  # @rbs call: String -- the last line as describe wrote it
+  # @rbs expr: String -- that line without an assignment
+  # @rbs seen: untyped
+  # @rbs return: String
+  def self.assertion(call, expr, seen)
+    step = seen.is_a?(Array) ? seen.last : seen
+    return "# #{call} => #{seen.inspect}" unless step.is_a?(Array)
+
+    _, kind, *rest = step
+    last = rest.last
+    saw = last.is_a?(Array) && last[0] == :yielded ? rest.pop && last[1] : nil
+    note = saw ? "  # the block saw #{saw.inspect}" : ""
+    return "assert_raises(#{rest.first}) { #{expr} }#{note}" unless kind == :ok
+
+    value = rest.first
+    text = if %i[made void self].include?(value) then call
+           elsif value.nil? then "assert_nil(#{expr})"
+           elsif plain?(value) then "assert_equal(#{value.inspect}, #{expr})"
+           else "#{call}  # returns #{value.inspect}"
+           end
+    text + note
+  end
+
+  # A value a test can write as a literal. An object of the namespace is
+  # observed as its class name and readers, which is no literal.
+  #
+  # @rbs value: untyped
+  def self.plain?(value, top: true) #: bool
+    case value
+    when Integer, Float, String, true, false, nil then true
+    when Symbol then !%i[made void self].include?(value)
+    when Array then value.all? { !_1.is_a?(Hash) && plain?(_1, top: false) }
+    when Hash then top && value.all? { plain?(_1, top: false) && plain?(_2, top: false) }
+    else false
+    end
   end
 
   # The last step of an observation, as a person reads it.
@@ -206,7 +276,10 @@ module Sigmold
     _, kind, *rest = step
     last = rest.last
     saw = last.is_a?(Array) && last[0] == :yielded ? rest.pop && last[1] : nil
-    text = kind == :ok ? "=> #{rest.first.inspect}" : "raises #{rest.join(': ')}"
+    text = if kind != :ok then "raises #{rest.join(': ')}"
+           else { made: "makes the object", void: "returns, and the signature says the value is not used", self: "returns itself" }
+                .fetch(rest.first) { "=> #{rest.first.inspect}" }
+           end
     saw ? "#{text}, the block saw #{saw.inspect}" : text
   end
 
