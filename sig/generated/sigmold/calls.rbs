@@ -1,0 +1,47 @@
+# Generated from lib/sigmold/calls.rb with RBS::Inline
+
+module Sigmold
+  # Runs the tests with a recorder and compares what they call with what the
+  # signature declares. A test that calls past sig/ pins a method a reader
+  # of sig/ cannot see, and a rewrite from sig/ cannot know. A declared
+  # method no test calls is shape the tests leave open.
+  module Calls
+    class Gap < Data
+      attr_reader id(): String
+
+      attr_reader where(): :outside_sig | :untested
+
+      attr_reader at(): String?
+
+      def self.new: (String id, :outside_sig | :untested where, String? at) -> instance
+                  | (id: String, where: :outside_sig | :untested, at: String?) -> instance
+
+      def self.members: () -> [ :id, :where, :at ]
+
+      def members: () -> [ :id, :where, :at ]
+    end
+
+    # Owners mark a declared method that tests need not call with this
+    # annotation, such as an `inspect` kept for people.
+    ALLOW: ::String
+
+    # Runs +command+ with the recorder loaded and returns what it called.
+    #
+    # @rbs namespace: String
+    # @rbs command: Array[String]
+    # @rbs from: String
+    # @rbs out: (String | IO)?
+    # @rbs return: [Hash[String, String], Process::Status]
+    def self.record: (String namespace, Array[String] command, ?from: String, ?out: untyped) -> [ Hash[String, String], Process::Status ]
+
+    # @rbs seen: Hash[String, String]
+    # @rbs signature: Signature
+    # @rbs namespace: String
+    # @rbs return: Array[Gap]
+    def self.gaps: (Hash[String, String] seen, Signature signature, String namespace) -> Array[Gap]
+
+    # @rbs gaps: Array[Gap]
+    # @rbs return: String
+    def self.report: (Array[Gap] gaps) -> String
+  end
+end

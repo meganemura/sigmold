@@ -1,0 +1,20 @@
+# frozen_string_literal: true
+
+module Tally
+  class Counter
+    def initialize = @n = 0
+    def bump = @n += 1
+    def value = @n
+    def reset = @n = 0
+
+    private
+
+    def peek = @n
+  end
+end
+
+module Tally
+  class Plain
+    def go = 1
+  end
+end

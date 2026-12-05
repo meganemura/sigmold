@@ -1,18 +1,34 @@
-# rbs_inline: enabled
-Item = Data.define(
-  :name,  #: String
-  :price, #: Integer
-)
+# frozen_string_literal: true
 
-class Cart
-  # @rbs (Array[Item], Integer?) -> Integer
-  def total(items, coupon)
-    sum = items.sum(&:price)
-    Sigmold.hole("total")
-  end
+module Shop
+  Item = Data.define(:name, :price)
 
-  # @rbs (Array[Item]) -> Hash[String, Integer]
-  def index(items)
-    items.to_h { |i| Sigmold.hole("pair") }
+  class Cart
+    def initialize
+      @lines = {}
+    end
+
+    def add(item, qty = 1)
+      raise ArgumentError, "qty must be 1 or more" if qty < 1
+
+      @lines[item] = @lines.fetch(item, 0) + qty
+      self
+    end
+
+    def remove(name)
+      !@lines.reject! { |item, _| item.name == name }.nil?
+    end
+
+    def count
+      @lines.values.sum
+    end
+
+    def total(coupon: nil)
+      sum = @lines.sum { |item, qty| item.price * qty }
+      return sum if coupon.nil?
+      raise ArgumentError, "coupon must be 0 to 100" unless (0..100).cover?(coupon)
+
+      sum * (100 - coupon) / 100
+    end
   end
 end

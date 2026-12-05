@@ -1,0 +1,132 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "pathname"
+
+module Sigmold
+  # Reads the public surface of a namespace from its RBS files: the methods a
+  # reader of sig/ sees, each with its method types. `surface`, `calls`,
+  # `strict`, and the explorer that `gaps` builds all start from this one
+  # reading, so they agree on what "declared" means. It loads the `rbs` gem
+  # when called, because sigmold has no runtime dependency.
+  class Signature
+    # One public method a signature declares. +id+ is `A::B#name` for an
+    # instance method and `A::B.name` for a singleton method.
+    Entry = Data.define(
+      :id,          #: String
+      :owner,       #: String
+      :name,        #: Symbol
+      :singleton,   #: bool
+      :types,       #: Array[untyped]
+      :annotations, #: Array[String]
+      :location     #: String?
+    )
+
+    attr_reader :env #: untyped
+    attr_reader :builder #: untyped
+
+    # @rbs dirs: Array[String]
+    def initialize(dirs) #: void
+      require "rbs"
+      rbs = Object.const_get(:RBS) #: untyped
+      loader = rbs::EnvironmentLoader.new
+      dirs.each { loader.add(path: Pathname(_1)) }
+      @dirs = dirs
+      @env = rbs::Environment.from_loader(loader).resolve_type_names
+      @builder = rbs::DefinitionBuilder.new(env: @env)
+    end
+
+    # The modules and classes the signatures declare under +namespace+,
+    # the namespace included, as names without the leading `::`.
+    #
+    # @rbs namespace: String
+    # @rbs return: Array[String]
+    def modules(namespace)
+      @env.class_decls.keys.map { _1.to_s.delete_prefix("::") }
+          .select { _1 == namespace || _1.start_with?("#{namespace}::") }.sort
+    end
+
+    # The modules and classes declared in the given folders themselves, not
+    # in the core library the loader adds.
+    #
+    # @rbs return: Array[String]
+    def own_modules
+      dirs = @dirs.map { File.expand_path(_1) }
+      @env.class_decls.filter_map do |name, entry|
+        decls = entry.respond_to?(:each_decl) ? entry.each_decl.to_a : entry.decls.map(&:decl) # rbs 3 keeps them in decls
+        files = decls.map { _1.location&.buffer&.name.to_s }
+        name.to_s.delete_prefix("::") if files.any? { |f| dirs.any? { File.expand_path(f).start_with?("#{_1}/") } }
+      end.sort
+    end
+
+    # Whether a method is declared in the given folders, not in the core
+    # library a project's signature reopens.
+    #
+    # @rbs entry: Entry
+    def own?(entry) #: bool
+      file = entry.location.to_s.sub(/:\d+\z/, "")
+      @dirs.any? { |dir| (full = File.expand_path(dir)) == File.expand_path(file) || File.expand_path(file).start_with?("#{full}/") }
+    end
+
+    # @rbs name: String
+    def declared?(name) #: bool
+      @env.class_decls.key?(type_name(name))
+    end
+
+    # Every public method declared under +namespace+. `new` counts as
+    # declared unless the signature makes it private, because every class
+    # answers it.
+    #
+    # @rbs namespace: String
+    # @rbs return: Array[Entry]
+    def surface(namespace)
+      modules(namespace).flat_map { entries(_1) }
+    end
+
+    # @rbs owner: String
+    # @rbs return: Array[Entry]
+    def entries(owner)
+      name = type_name(owner)
+      kind = @env.class_decls.fetch(name)
+      sides = [[false, @builder.build_instance(name)], [true, @builder.build_singleton(name)]]
+      sides.flat_map do |singleton, definition|
+        definition.methods.filter_map do |method, m|
+          next unless m.public?
+          next unless m.defined_in == name || (singleton && method == :new && class?(kind))
+
+          Entry.new(
+            id: "#{owner}#{singleton ? '.' : '#'}#{method}", owner:, name: method, singleton:,
+            types: m.method_types, annotations: m.annotations.map(&:string),
+            location: m.defs.first&.type&.location&.then { "#{_1.buffer.name}:#{_1.start_line}" }
+          )
+        end
+      end
+    end
+
+    # Methods the signature declares private, under the same ids.
+    #
+    # @rbs namespace: String
+    # @rbs return: Array[String]
+    def private_ids(namespace)
+      modules(namespace).flat_map do |owner|
+        name = type_name(owner)
+        [["#", @builder.build_instance(name)], [".", @builder.build_singleton(name)]].flat_map do |mark, definition|
+          definition.methods.filter_map { |method, m| "#{owner}#{mark}#{method}" if !m.public? && m.defined_in == name }
+        end
+      end
+    end
+
+    private
+
+    # @rbs name: String
+    # @rbs return: untyped
+    def type_name(name)
+      Object.const_get(:RBS)::TypeName.parse("::#{name}")
+    end
+
+    # @rbs kind: untyped
+    def class?(kind) #: bool
+      kind.class.name.to_s.end_with?("ClassEntry")
+    end
+  end
+end

@@ -1,0 +1,91 @@
+# Generated from lib/sigmold/signature.rb with RBS::Inline
+
+module Sigmold
+  # Reads the public surface of a namespace from its RBS files: the methods a
+  # reader of sig/ sees, each with its method types. `surface`, `calls`,
+  # `strict`, and the explorer that `gaps` builds all start from this one
+  # reading, so they agree on what "declared" means. It loads the `rbs` gem
+  # when called, because sigmold has no runtime dependency.
+  class Signature
+    # One public method a signature declares. +id+ is `A::B#name` for an
+    # instance method and `A::B.name` for a singleton method.
+    class Entry < Data
+      attr_reader id(): String
+
+      attr_reader owner(): String
+
+      attr_reader name(): Symbol
+
+      attr_reader singleton(): bool
+
+      attr_reader types(): Array[untyped]
+
+      attr_reader annotations(): Array[String]
+
+      attr_reader location(): String?
+
+      def self.new: (String id, String owner, Symbol name, bool singleton, Array[untyped] types, Array[String] annotations, String? location) -> instance
+                  | (id: String, owner: String, name: Symbol, singleton: bool, types: Array[untyped], annotations: Array[String], location: String?) -> instance
+
+      def self.members: () -> [ :id, :owner, :name, :singleton, :types, :annotations, :location ]
+
+      def members: () -> [ :id, :owner, :name, :singleton, :types, :annotations, :location ]
+    end
+
+    attr_reader env: untyped
+
+    attr_reader builder: untyped
+
+    # @rbs dirs: Array[String]
+    def initialize: (Array[String] dirs) -> void
+
+    # The modules and classes the signatures declare under +namespace+,
+    # the namespace included, as names without the leading `::`.
+    #
+    # @rbs namespace: String
+    # @rbs return: Array[String]
+    def modules: (String namespace) -> Array[String]
+
+    # The modules and classes declared in the given folders themselves, not
+    # in the core library the loader adds.
+    #
+    # @rbs return: Array[String]
+    def own_modules: () -> Array[String]
+
+    # Whether a method is declared in the given folders, not in the core
+    # library a project's signature reopens.
+    #
+    # @rbs entry: Entry
+    def own?: (Entry entry) -> bool
+
+    # @rbs name: String
+    def declared?: (String name) -> bool
+
+    # Every public method declared under +namespace+. `new` counts as
+    # declared unless the signature makes it private, because every class
+    # answers it.
+    #
+    # @rbs namespace: String
+    # @rbs return: Array[Entry]
+    def surface: (String namespace) -> Array[Entry]
+
+    # @rbs owner: String
+    # @rbs return: Array[Entry]
+    def entries: (String owner) -> Array[Entry]
+
+    # Methods the signature declares private, under the same ids.
+    #
+    # @rbs namespace: String
+    # @rbs return: Array[String]
+    def private_ids: (String namespace) -> Array[String]
+
+    private
+
+    # @rbs name: String
+    # @rbs return: untyped
+    def type_name: (String name) -> untyped
+
+    # @rbs kind: untyped
+    def class?: (untyped kind) -> bool
+  end
+end

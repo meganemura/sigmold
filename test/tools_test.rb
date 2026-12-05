@@ -8,7 +8,7 @@ class ToolsTest < Minitest::Test
 
   def test_holes_name_the_wanted_type_and_the_variables_in_scope
     require "sigmold/holes"
-    found = Sigmold::Holes.find(File.join(ROOT, "examples/shop"))
+    found = Sigmold::Holes.find(File.join(ROOT, "test/fixtures/holes"))
 
     total, pair = found
     assert_equal ["lib/shop.rb", 11, "total", "::Integer"], [total.path, total.line, total.name, total.wanted]

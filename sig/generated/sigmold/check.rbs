@@ -1,0 +1,39 @@
+# Generated from lib/sigmold/check.rb with RBS::Inline
+
+module Sigmold
+  # Runs every check of the mold in one go, as `sigmold.yml` in the current
+  # folder describes the project:
+  #
+  #   namespace: Shop                     # the module sig/ shapes
+  #   require: shop                       # what loads it, from lib/
+  #   sig: [sig]                          # the signature folders
+  #   test: ruby -Ilib test/cart_test.rb  # what runs its tests
+  #
+  # A project passes when no hole is left, nothing lets the code past its
+  # types, sig/ shows the real surface, and the tests pass, call that
+  # surface, and call all of it. `gaps` and `pour` stay apart: they need
+  # rewrites.
+  module Check
+    FILE: ::String
+
+    # @rbs out: IO
+    def self.run: (untyped out) -> bool
+
+    # @rbs out: IO
+    # @rbs name: String
+    # @rbs &: () -> [bool, String]
+    def self.section: (untyped out, String name) { () -> [ bool, String ] } -> bool
+
+    # @rbs namespace: String
+    # @rbs feature: String?
+    # @rbs sig: Array[String]
+    # @rbs return: [bool, String]
+    def self.surface: (String namespace, String? feature, Array[String] sig) -> [ bool, String ]
+
+    # @rbs namespace: String
+    # @rbs test: String?
+    # @rbs sig: Array[String]
+    # @rbs return: [bool, String]
+    def self.calls: (String namespace, String? test, Array[String] sig) -> [ bool, String ]
+  end
+end

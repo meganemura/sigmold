@@ -1,0 +1,2 @@
+namespace: Shop
+test: ruby -Ilib test/cart_test.rb

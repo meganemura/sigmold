@@ -1,0 +1,142 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require "tmpdir"
+require "fileutils"
+require "sigmold"
+
+# The checks of a mold, each on a small project that shows one thing.
+class MoldTest < Minitest::Test
+  ROOT = File.expand_path("..", __dir__)
+  FIXTURES = File.join(ROOT, "test/fixtures")
+  SHOP = File.join(ROOT, "examples/shop")
+
+  def test_strict_names_each_way_code_gets_past_its_types
+    require "sigmold/strict"
+    found = Sigmold::Strict.find(File.join(FIXTURES, "strict"))
+
+    assert_equal [
+      ["lib/loose.rb", 2, "MethodDefinitionMissing"],
+      ["lib/loose.rb", 5, "UnsupportedSyntax"],
+      ["lib/loose.rb", 13, "untyped comment"],
+      ["lib/loose.rb", 14, "UnannotatedEmptyCollection"],
+      ["lib/loose.rb", 15, "steep:ignore"],
+      ["sig/loose.rbs", 4, "untyped in sig"]
+    ], found.map { [_1.path, _1.line, _1.rule] }
+  end
+
+  def test_strict_leaves_a_hole_to_holes
+    require "sigmold/strict"
+
+    assert_empty Sigmold::Strict.find(File.join(FIXTURES, "holes"))
+  end
+
+  def test_strict_keeps_an_error_that_only_encloses_a_hole_and_skips_a_reopened_core_class
+    require "sigmold/strict"
+    found = Sigmold::Strict.find(File.join(FIXTURES, "strict_holes"))
+
+    assert_equal [["lib/draft.rb", 6, "MethodBodyTypeMismatch"]], found.map { [_1.path, _1.line, _1.rule] }
+  end
+
+  def test_strict_reads_a_signature_folder_named_by_its_full_path
+    require "sigmold/strict"
+    Dir.mktmpdir do |dir|
+      FileUtils.cp_r(File.join(FIXTURES, "holes", "lib"), dir)
+      FileUtils.cp_r(File.join(FIXTURES, "holes", "sig"), dir)
+      File.write(File.join(dir, "Steepfile"), %(target :lib do\n  signature "sig", "#{ROOT}/sig"\n  check "lib"\nend\n))
+
+      assert_empty Sigmold::Strict.find(dir)
+    end
+  end
+
+  def test_calls_names_a_call_past_the_signature_and_a_method_no_test_calls
+    require "sigmold/calls"
+    dir = File.join(FIXTURES, "calls")
+    seen, status = Dir.chdir(dir) { Sigmold::Calls.record("Tally", %w[ruby -Ilib test/tally_test.rb], out: File::NULL) }
+    gaps = Sigmold::Calls.gaps(seen, Sigmold::Signature.new([File.join(dir, "sig")]), "Tally")
+
+    assert_predicate status, :success?
+    assert_equal [["Tally::Counter#peek", :outside_sig, "test/tally_test.rb:12"], ["Tally::Counter#reset", :untested]],
+                 gaps.map { [_1.id, _1.where, (_1.at if _1.where == :outside_sig)].compact }
+  end
+
+  def test_the_explorer_from_the_signature_finds_what_a_rewrite_changed
+    require "sigmold/explore"
+    explorer = Sigmold::Explore.new(Sigmold::Signature.new([File.join(SHOP, "sig")]), "Shop::Cart", root: "Shop")
+    impls = [["original", File.join(SHOP, "lib/shop.rb")], ["rewrite", File.join(FIXTURES, "shop_rewrite.rb")]]
+            .map { Sigmold::Impl.new(_1, _2, root: "Shop", const: "Cart") }
+    found = Sigmold::Comparison.new(explorer, impls).run(runs: 300, seed: 1)
+
+    assert_empty explorer.skipped
+    assert_equal ["add -> raises ArgumentError: original | rewrite", "total -> returns: original | rewrite"], found.keys.sort
+    ops = found["add -> raises ArgumentError: original | rewrite"].first.ops
+    assert_equal [:new, :add], ops.map(&:first)
+  end
+
+  def test_the_explorer_finds_nothing_between_a_file_and_itself
+    require "sigmold/explore"
+    explorer = Sigmold::Explore.new(Sigmold::Signature.new([File.join(SHOP, "sig")]), "Shop::Cart", root: "Shop")
+    impls = %w[a b].map { Sigmold::Impl.new(_1, File.join(SHOP, "lib/shop.rb"), root: "Shop", const: "Cart") }
+
+    assert_empty Sigmold::Comparison.new(explorer, impls).run(runs: 300, seed: 2)
+  end
+
+  def test_pour_has_the_agent_write_the_file_again_from_the_mold
+    require "sigmold/pour"
+    Dir.mktmpdir do |out|
+      rewrites = Dir.chdir(SHOP) do
+        files = `git ls-files`.split("\n")
+        agent = "grep -q 'Write it again' && test ! -e lib/shop.rb && ! grep -q '@lines' sig/shop.rbs && cp #{FIXTURES}/shop_rewrite.rb lib/shop.rb"
+        Sigmold::Pour.run(file: "lib/shop.rb", sig: "sig/shop.rbs", agent:, out:, files:, times: 2,
+                          test: "ruby -Ilib test/cart_test.rb")
+      end
+
+      assert_equal [[true, false], [true, false]], rewrites.map { [_1.written, _1.tests] }
+    end
+  end
+
+  def test_the_explorer_gives_blocks_trailing_arguments_and_leaves_out_outside_types
+    require "sigmold/explore"
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "bag.rbs"), <<~RBS)
+        module Bag
+          class Box
+            def each: () { (Integer) -> void } -> void
+            def put: (Integer, ?Integer, String) -> void
+            def take: (Bagel::Roll) -> void
+          end
+        end
+        module Bagel
+          class Roll
+          end
+        end
+      RBS
+      explorer = Sigmold::Explore.new(Sigmold::Signature.new([dir]), "Bag::Box", root: "Bag", length: 20..20)
+      calls = explorer.plan(Random.new(1)).drop(1)
+
+      assert_equal ["Bag::Box#take"], explorer.skipped
+      assert_equal %i[each put], calls.map(&:first).uniq.sort
+      assert calls.select { _1[0] == :each }.all? { _1[3] == [:block, nil] }
+      assert calls.select { _1[0] == :put }.all? { _1[1].size == 2 && _1[1].last.is_a?(String) }
+    end
+  end
+
+  def test_pour_hides_the_file_however_its_path_is_written
+    require "sigmold/pour"
+    Dir.mktmpdir do |out|
+      rewrites = Dir.chdir(SHOP) do
+        Sigmold::Pour.run(file: "./lib/shop.rb", sig: "sig/shop.rbs", agent: "true", out:, files: `git ls-files`.split("\n"), times: 1)
+      end
+
+      assert_equal [false], rewrites.map(&:written)
+    end
+  end
+
+  def test_check_passes_a_poured_mold_and_fails_one_with_holes
+    require "sigmold/check"
+    out = StringIO.new
+
+    assert Dir.chdir(SHOP) { Sigmold::Check.run(out) }, out.string
+    assert_equal ["== holes: ok", "== strict: ok", "== surface: ok", "== calls: ok"], out.string.lines.grep(/^==/).map(&:chomp)
+  end
+end

@@ -1,16 +1,64 @@
 # sigmold
 
 Shape a Ruby class first, in RBS signatures and tests, and pour the code in later.
-sigmold checks the mold: where the code is still to be written, whether the signatures show the real entry points, and where the shape does not yet decide what the code does.
+sigmold checks the mold, so people can write and review only `sig/` and the tests, and a coding agent can write `lib/`.
 
-It is built for a loop where people write and review `sig/` and the tests, and a coding agent writes `lib/`.
+## The loop
+
+1. Write the signature in `sig/` and the tests. Leave each body as `Sigmold.hole("name")`.
+2. `sigmold holes` tells the agent the type each hole must become and the variables in scope.
+3. When the holes are filled, `sigmold check` must pass. It holds the code to the mold:
+   - **holes**: no hole is left.
+   - **strict**: nothing lets the code past its types.
+   - **surface**: `sig/` shows every public method of `lib/`, and only those.
+   - **calls**: the tests pass, call only what `sig/` declares, and call all of it.
+4. `sigmold pour` asks whether the mold decides the code. It hides the file, has an agent write it again from `sig/` and the tests alone, and runs the same random calls on the original and on each rewrite. Each place where they part is a question for the owner: make it a contract (add a test), or mark it free.
 
 ## Commands
 
-- `sigmold holes [DIR]` lists each `Sigmold.hole("name")` left in the code, with the type Steep wants there and the local variables in scope. It exits 1 while a hole is left, so CI can require none.
+- `sigmold check [DIR]` runs holes, strict, surface, and calls, as `sigmold.yml` says:
+
+  ```yaml
+  namespace: Shop                     # the module sig/ shapes
+  test: ruby -Ilib test/cart_test.rb  # what runs its tests
+  # require: shop                     # what loads it from lib/, when the name differs
+  # sig: [sig]                        # the signature folders
+  ```
+
+- `sigmold holes [DIR]` lists each hole with the type Steep wants there and the local variables in scope.
+- `sigmold strict [DIR]` lists every Steep diagnostic at any level, `untyped` in type comments, `steep:ignore`, and `untyped` in public signatures. A Steepfile's defaults show `case/in` (UnsupportedSyntax) only as a hint, and Steep does not check its body. When `untyped` in a signature is meant, mark it `%a{sigmold:untyped}`.
 - `sigmold surface NAMESPACE` lists public methods that `lib/` has and `sig/` does not declare, and methods that `sig/` declares public while `lib/` keeps them private. rbs-inline does not read `private_class_method :name`, so this happens.
-- `sigmold hide FILE --sig SIG --into DIR` copies the checkout without FILE, cuts SIG to its public surface, and prints the brief for an agent that writes FILE again from the signature and the tests only.
-- `sigmold gaps --explorer E.rb --root MOD --const CLASS original=PATH rewrite=PATH...` runs the same random operations on the original and on each rewrite. Each place where they part is behavior the signature and tests do not state. Differences are shrunk and grouped, so one group is one question: make it a contract (add a test) or mark it free (add its key to `--free FILE`). When the rewrites agree and only the original differs, check the original.
+- `sigmold calls NAMESPACE -- TEST COMMAND` runs the tests and lists the methods of NAMESPACE they call that `sig/` does not declare public, and the declared methods no test calls. Mark one that needs no test `%a{sigmold:untested}`.
+- `sigmold pour FILE --sig SIG --agent CMD --into DIR --test CMD --root MOD --const CLASS [--times N]` writes FILE again N times (2 by default), each in a copy of the checkout without FILE and with SIG cut to its public surface. CMD gets the brief on its standard input and in `SIGMOLD_BRIEF`. The rewrites that pass the tests are compared as `gaps` does.
+- `sigmold gaps --root MOD --const CLASS original=PATH rewrite=PATH...` runs the same random calls on each version and groups where they part. The calls come from the signature: `new`, then public methods with values drawn from their parameter types. An error counts by its class; add `--messages` to compare its message too. Put a key you leave free in `--free FILE`. `--explorer E.rb` replaces the drawn calls with your own.
+- `sigmold hide FILE --sig SIG --into DIR` makes the copy `pour` gives the agent, and prints the brief.
+
+Each command exits 1 when it finds something, so CI can require none.
+
+## An example
+
+`examples/shop` is a mold that `sigmold check` passes. Two agents poured `lib/shop.rb` from it:
+
+```
+$ sigmold pour lib/shop.rb --sig sig/shop.rbs --agent "claude -p --permission-mode acceptEdits" \
+    --into /tmp/pour --test "ruby -Ilib test/cart_test.rb" --root Shop --const Cart
+rewrite1: written, tests pass (/tmp/pour/rewrite1/lib/shop.rb)
+rewrite2: written, tests pass (/tmp/pour/rewrite2/lib/shop.rb)
+
+2000 runs, 56 differ, 1 questions
+
+1. [56] total -> returns: original | rewrite1=rewrite2
+   the rewrites agree and the original differs: check the original
+   ops: [[:new, [], {}, nil], [:add, [[:build, "Shop::Item", [], {"name"=>"b", "price"=>7}], 8], {}, nil], [:add, [[:build, "Shop::Item", [], {"name"=>"b", "price"=>-1}], 12], {}, nil], [:total, [], {}, nil]]
+   original: [[:new, :ok, :made], [:add, :ok, :self], [:add, :ok, :self], [:total, :ok, -20]]
+   rewrite1: [[:new, :ok, :made], [:add, :ok, :self], [:add, :ok, :self], [:total, :ok, 44]]
+   rewrite2: [[:new, :ok, :made], [:add, :ok, :self], [:add, :ok, :self], [:total, :ok, 44]]
+```
+
+The signature said "adding an item already in the cart adds to its quantity", but not what "the same item" is.
+The original keyed lines by name and kept the newest price; both agents keyed them by the whole item.
+The owner chose the agents' reading, wrote it into the signature, and added a test.
+Three more rewrites then matched the original on all 3000 runs: the mold decides this class.
 
 ## In the code
 
@@ -35,6 +83,6 @@ Steep 2.1 does not type check `case/in`, so write exhaustive branches with `case
 
 ## Requirements
 
-Ruby 3.3 or later. `sigmold holes` reads Steep's type check service, so the project needs `steep` in its bundle; sigmold itself has no runtime dependency.
+Ruby 3.3 or later. `holes`, `strict`, and `check` read Steep's type check service, so the project needs `steep` in its bundle. `surface`, `calls`, and `gaps` need `rbs`, which comes with Steep. sigmold itself has no runtime dependency.
 
 [Japanese](README.ja.md)

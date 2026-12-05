@@ -1,0 +1,58 @@
+# Generated from lib/sigmold/pour.rb with RBS::Inline
+
+module Sigmold
+  # Has an agent write a file again from the mold alone: the checkout
+  # without the file, its signature cut to the public surface, and the
+  # tests. Each copy is a rewrite `gaps` can compare with the original.
+  module Pour
+    class Rewrite < Data
+      attr_reader label(): String
+
+      attr_reader dir(): String
+
+      attr_reader path(): String
+
+      attr_reader written(): bool
+
+      attr_reader tests(): bool?
+
+      def self.new: (String label, String dir, String path, bool written, bool? tests) -> instance
+                  | (label: String, dir: String, path: String, written: bool, tests: bool?) -> instance
+
+      def self.members: () -> [ :label, :dir, :path, :written, :tests ]
+
+      def members: () -> [ :label, :dir, :path, :written, :tests ]
+    end
+
+    # Copies +files+ from the current folder into +into+, leaves +file+
+    # out, and cuts +sig+ to its public surface.
+    #
+    # @rbs file: String
+    # @rbs sig: String
+    # @rbs into: String
+    # @rbs files: Array[String]
+    def self.hide: (String file, String sig, String into, files: Array[String]) -> void
+
+    # Runs +agent+, a shell command, once per rewrite in a folder of its
+    # own under +out+. The brief goes to its standard input and to
+    # SIGMOLD_BRIEF. +test+, a shell command, runs after it in that folder.
+    #
+    # @rbs file: String
+    # @rbs sig: String
+    # @rbs agent: String
+    # @rbs out: String
+    # @rbs files: Array[String]
+    # @rbs times: Integer
+    # @rbs test: String?
+    # @rbs return: Array[Rewrite]
+    def self.run: (file: String, sig: String, agent: String, out: untyped, files: Array[String], ?times: Integer, ?test: String?) -> Array[Rewrite]
+
+    # @rbs path: String
+    # @rbs return: String
+    def self.clean: (String path) -> String
+
+    # @rbs rewrites: Array[Rewrite]
+    # @rbs return: String
+    def self.report: (Array[Rewrite] rewrites) -> String
+  end
+end

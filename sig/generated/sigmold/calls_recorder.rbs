@@ -1,0 +1,21 @@
+# Generated from lib/sigmold/calls_recorder.rb with RBS::Inline
+
+# Loaded with `-r` into a test process that `sigmold calls` starts. It
+# records each method of one namespace that code under one folder calls,
+# and writes the list when the process ends. It loads nothing else, so it
+# changes no load order in the process it watches.
+module Sigmold
+  module CallsRecorder
+    # @rbs namespace: String
+    # @rbs from: String
+    # @rbs out: String
+    def self.start: (String namespace, String from, untyped out) -> void
+
+    # The name of the module a method belongs to, when it is in the namespace.
+    #
+    # @rbs mod: Module
+    # @rbs namespace: String
+    # @rbs return: String | false
+    def self.owner_name: (Module mod, String namespace) -> (String | false)
+  end
+end

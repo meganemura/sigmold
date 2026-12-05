@@ -1,23 +1,31 @@
-# Generated from lib/shop.rb with RBS::Inline
+# The shape of a shop's cart, written before its code.
+module Shop
+  # A thing on sale. Prices are whole yen.
+  class Item < Data
+    attr_reader name: String
+    attr_reader price: Integer
+    def self.new: (name: String, price: Integer) -> instance
+  end
 
-# rbs_inline: enabled
-class Item < Data
-  attr_reader name(): String
+  class Cart
+    @lines: Hash[Item, Integer]
 
-  attr_reader price(): Integer
+    def initialize: () -> void
 
-  def self.new: (String name, Integer price) -> instance
-              | (name: String, price: Integer) -> instance
+    # Adds +qty+ of an item. Adding an equal item (same name and price)
+    # adds to its quantity; the same name at another price is a line of its
+    # own. A quantity below 1 raises ArgumentError.
+    def add: (Item item, ?Integer qty) -> self
 
-  def self.members: () -> [ :name, :price ]
+    # Takes every unit of every item with this name out, at any price.
+    # Returns whether one was there.
+    def remove: (String name) -> bool
 
-  def members: () -> [ :name, :price ]
-end
+    # The number of units in the cart.
+    def count: () -> Integer
 
-class Cart
-  # @rbs (Array[Item], Integer?) -> Integer
-  def total: (Array[Item], Integer?) -> Integer
-
-  # @rbs (Array[Item]) -> Hash[String, Integer]
-  def index: (Array[Item]) -> Hash[String, Integer]
+    # The sum of price times quantity, less a coupon given as a percent from
+    # 0 to 100, rounded down. Another percent raises ArgumentError.
+    def total: (?coupon: Integer?) -> Integer
+  end
 end

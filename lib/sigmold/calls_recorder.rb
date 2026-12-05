@@ -1,0 +1,58 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+# Loaded with `-r` into a test process that `sigmold calls` starts. It
+# records each method of one namespace that code under one folder calls,
+# and writes the list when the process ends. It loads nothing else, so it
+# changes no load order in the process it watches.
+module Sigmold
+  module CallsRecorder
+    # @rbs namespace: String
+    # @rbs from: String
+    # @rbs out: String
+    def self.start(namespace, from, out) #: void
+      seen = {} #: Hash[String, String]
+      owners = {} #: Hash[Module, String | false]
+      trace = TracePoint.new(:call, :c_call) do |tp|
+        mod = tp.defined_class or next
+        # `X.new` runs Class#new, and an `initialize` of X's own only when it
+        # has one; the class itself is the receiver.
+        made = tp.event == :c_call && tp.method_id == :new && mod == Class ? tp.self : nil
+        owner = if made.is_a?(Module) then owner_name(made, namespace)
+                else owners.fetch(mod) { owners[mod] = owner_name(mod, namespace) }
+                end
+        next unless owner
+
+        # For a Ruby method the first frame is the method itself; a C
+        # method has no frame of its own.
+        where = caller_locations(tp.event == :call ? 2 : 1, 1)&.first
+        path = where&.absolute_path || where&.path
+        next unless path&.start_with?(from)
+
+        singleton = made ? true : mod.singleton_class?
+        id = tp.method_id == :initialize && !singleton ? "#{owner}.new" : "#{owner}#{singleton ? '.' : '#'}#{tp.method_id}"
+        seen[id] ||= "#{path.delete_prefix(Dir.pwd + '/')}:#{where&.lineno}"
+      end
+      trace.enable
+      at_exit do
+        trace.disable
+        File.write(File.join(out, "#{Process.pid}.tsv"), seen.map { "#{_1}\t#{_2}\n" }.join)
+      end
+    end
+
+    # The name of the module a method belongs to, when it is in the namespace.
+    #
+    # @rbs mod: Module
+    # @rbs namespace: String
+    # @rbs return: String | false
+    def self.owner_name(mod, namespace)
+      mod = mod.attached_object if mod.is_a?(Class) && mod.singleton_class?
+      name = mod.is_a?(Module) ? mod.name.to_s : ""
+      name == namespace || name.start_with?("#{namespace}::") ? name : false
+    end
+  end
+end
+
+if (namespace = ENV["SIGMOLD_CALLS_NAMESPACE"]) && (out = ENV["SIGMOLD_CALLS_OUT"])
+  Sigmold::CallsRecorder.start(namespace, File.join(File.expand_path(ENV.fetch("SIGMOLD_CALLS_FROM", "test")), ""), out)
+end

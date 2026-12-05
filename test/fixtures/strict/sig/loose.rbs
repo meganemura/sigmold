@@ -1,0 +1,6 @@
+class Loose
+  def f: (Integer | String) -> Integer
+  def g: () -> Integer
+  def h: (untyped) -> void
+  %a{sigmold:untyped} def i: (untyped) -> void
+end

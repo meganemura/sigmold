@@ -1,0 +1,79 @@
+# Generated from lib/sigmold/strict.rb with RBS::Inline
+
+module Sigmold
+  # Finds the ways code can pass Steep without meeting its signature, so a
+  # clean check means the types hold. A reviewer who reads only sig/ and the
+  # tests relies on that.
+  #
+  # - Every Steep diagnostic counts, at any level. A Steepfile's defaults
+  #   show `case/in` (UnsupportedSyntax) and a node Steep gave up on
+  #   (UnexpectedError) only as hints, and their bodies go unchecked.
+  # - A type comment that says `untyped`, or a `steep:ignore`, turns the
+  #   check off where it stands.
+  # - `untyped` in a public signature lets any value through. One the owner
+  #   chose carries `%a{sigmold:untyped}`, so the choice is visible in sig/.
+  #
+  # A diagnostic on a hole belongs to `sigmold holes`, not here.
+  module Strict
+    class Finding < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader rule(): String
+
+      attr_reader message(): String
+
+      def self.new: (String path, Integer line, String rule, String message) -> instance
+                  | (path: String, line: Integer, rule: String, message: String) -> instance
+
+      def self.members: () -> [ :path, :line, :rule, :message ]
+
+      def members: () -> [ :path, :line, :rule, :message ]
+    end
+
+    ALLOW: ::String
+
+    # @rbs root: String
+    # @rbs return: Array[Finding]
+    def self.find: (String root) -> Array[Finding]
+
+    # @rbs check: Typecheck
+    # @rbs return: Array[Finding]
+    def self.within: (Typecheck check) -> Array[Finding]
+
+    # @rbs checked: Typecheck::Checked
+    # @rbs return: Array[Finding]
+    def self.diagnostics: (Typecheck::Checked checked) -> Array[Finding]
+
+    # A diagnostic belongs to a hole when it stands inside the hole call,
+    # or when the value it judges is the hole itself: the body a hole ends,
+    # an argument it fills, a method called on it. A diagnostic that only
+    # encloses a hole, such as a body whose other branch has a wrong type,
+    # still counts.
+    #
+    # @rbs error: untyped
+    # @rbs holes: Array[untyped]
+    def self.hole_made?: (untyped error, Array[untyped] holes) -> bool
+
+    HOLE: ::String
+
+    # @rbs checked: Typecheck::Checked
+    # @rbs return: Array[Finding]
+    def self.comments: (Typecheck::Checked checked) -> Array[Finding]
+
+    # @rbs dirs: Array[String]
+    # @rbs root: String
+    # @rbs return: Array[Finding]
+    def self.signatures: (Array[String] dirs, String root) -> Array[Finding]
+
+    # @rbs path: String
+    # @rbs root: String
+    # @rbs return: String
+    def self.relative: (String path, String root) -> String
+
+    # @rbs found: Array[Finding]
+    # @rbs return: String
+    def self.report: (Array[Finding] found) -> String
+  end
+end

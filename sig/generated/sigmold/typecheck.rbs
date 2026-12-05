@@ -1,0 +1,66 @@
+# Generated from lib/sigmold/typecheck.rb with RBS::Inline
+
+module Sigmold
+  # Type checks a project the way its Steepfile says and hands back each
+  # Ruby file's typing. It drives Steep's type check service, which is not a
+  # public API, so this file is the one place that touches it.
+  class Typecheck
+    # One Ruby file Steep checked: its typing, and every diagnostic at every
+    # level. A Steepfile may hide a diagnostic as a hint; sigmold still sees it.
+    class Checked < Data
+      attr_reader path(): String
+
+      attr_reader text(): String
+
+      attr_reader typing(): untyped
+
+      attr_reader target(): untyped
+
+      def self.new: (String path, String text, untyped typing, untyped target) -> instance
+                  | (path: String, text: String, typing: untyped, target: untyped) -> instance
+
+      def self.members: () -> [ :path, :text, :typing, :target ]
+
+      def members: () -> [ :path, :text, :typing, :target ]
+    end
+
+    attr_reader root: String
+
+    attr_reader project: untyped
+
+    attr_reader service: untyped
+
+    # @rbs root: String
+    def initialize: (String root) -> void
+
+    # The Ruby files the Steepfile checks.
+    #
+    # @rbs return: Array[Checked]
+    def sources: () -> Array[Checked]
+
+    # The signature folders the Steepfile names, relative to the root.
+    #
+    # @rbs return: Array[String]
+    def signature_dirs: () -> Array[String]
+
+    # The Ruby folders the Steepfile checks, relative to the root.
+    #
+    # @rbs return: Array[String]
+    def source_dirs: () -> Array[String]
+
+    # The type environment at one position, as the editor's hover sees it.
+    #
+    # @rbs checked: Checked
+    # @rbs position: Integer
+    # @rbs return: untyped
+    def context_at: (Checked checked, Integer position) -> untyped
+
+    private
+
+    # A Steepfile may name a signature folder outside the project, such as a
+    # gem's own sig/ beside an example, so the folders come from it.
+    #
+    # @rbs return: Hash[Pathname, untyped]
+    def changes: () -> Hash[Pathname, untyped]
+  end
+end

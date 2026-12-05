@@ -1,0 +1,130 @@
+# Generated from lib/sigmold/explore.rb with RBS::Inline
+
+module Sigmold
+  # An explorer built from a class's signature, so `gaps` needs no explorer
+  # written by hand. It makes one instance with `new`, then calls the
+  # public instance methods with values drawn from their parameter types,
+  # and observes each return value, each raised error, and each block call.
+  #
+  # Values stay plain data in the plan (a class in the namespace is a
+  # `[:build, name, args, keywords]` node), so a plan prints, shrinks, and
+  # replays on every implementation the same way. A method whose parameter
+  # type it cannot draw is left out and named in +skipped+.
+  class Explore
+    STRINGS: untyped
+
+    SYMBOLS: untyped
+
+    DEPTH: ::Integer
+
+    attr_reader skipped: Array[String]
+
+    # +const+ is the class to explore under its full name, such as
+    # "Shop::Cart"; +root+ is the module the implementation file opens.
+    #
+    # @rbs signature: Signature
+    # @rbs const: String
+    # @rbs root: String
+    # @rbs length: Range[Integer]
+    # @rbs messages: bool
+    def initialize: (Signature signature, String const, root: String, ?length: Range[Integer], ?messages: bool) -> void
+
+    # @rbs random: Random
+    # @rbs return: Array[untyped]
+    def plan: (Random random) -> Array[untyped]
+
+    # One entry per operation: what it returned or raised, and what the
+    # block it was given saw.
+    #
+    # @rbs klass: untyped
+    # @rbs ops: Array[untyped]
+    # @rbs return: Array[untyped]
+    def run: (untyped klass, Array[untyped] ops) -> Array[untyped]
+
+    # Each operation is a step, so a key names the first call that parts.
+    #
+    # @rbs observation: Array[untyped]
+    # @rbs return: Array[untyped]
+    def steps: (Array[untyped] observation) -> Array[untyped]
+
+    # @rbs step: untyped
+    # @rbs return: String
+    def label: (untyped step) -> String
+
+    private
+
+    # @rbs type: untyped
+    def drawable?: (untyped type) -> bool
+
+    # @rbs type: untyped
+    # @rbs depth: Integer
+    def draw?: (untyped type, Integer depth) -> bool
+
+    # @rbs type: untyped
+    # @rbs random: Random
+    # @rbs return: [Array[untyped], Hash[String, untyped], untyped]
+    def arguments: (untyped type, Random random) -> [ Array[untyped], Hash[String, untyped], untyped ]
+
+    # @rbs type: untyped
+    # @rbs random: Random
+    # @rbs depth: Integer
+    # @rbs return: untyped
+    def draw: (untyped type, Random random, Integer depth) -> untyped
+
+    # @rbs type: untyped
+    # @rbs random: Random
+    # @rbs return: untyped
+    def base: (untyped type, Random random) -> untyped
+
+    # @rbs type: untyped
+    # @rbs random: Random
+    # @rbs depth: Integer
+    # @rbs return: untyped
+    def generic: (untyped type, Random random, Integer depth) -> untyped
+
+    # @rbs type: untyped
+    # @rbs random: Random
+    # @rbs depth: Integer
+    # @rbs return: untyped
+    def build_node: (untyped type, Random random, Integer depth) -> untyped
+
+    BASE: untyped
+
+    # @rbs type: untyped
+    # @rbs return: Symbol
+    def kind: (untyped type) -> Symbol
+
+    # @rbs type: untyped
+    # @rbs return: String
+    def name_of: (untyped type) -> String
+
+    # @rbs type: untyped
+    # @rbs return: Array[untyped]
+    def params_of: (untyped type) -> Array[untyped]
+
+    # @rbs name: String
+    def in_root?: (String name) -> bool
+
+    # Turns plan data into values for one implementation. `[:subject]`
+    # stands for the instance under test, where a parameter wants one.
+    #
+    # @rbs node: untyped
+    # @rbs resolve: ^(String) -> untyped
+    # @rbs subject: untyped
+    # @rbs return: untyped
+    def build: (untyped node, ^(String) -> untyped resolve, untyped subject) -> untyped
+
+    # @rbs subject: untyped
+    # @rbs &block: () -> untyped
+    # @rbs return: Array[untyped]
+    def attempt: (untyped subject) { () -> untyped } -> Array[untyped]
+
+    # A plain value both implementations can be compared by. An object of
+    # the namespace shows its class and its public readers when it is Data.
+    #
+    # @rbs value: untyped
+    # @rbs subject: untyped
+    # @rbs return: untyped
+    def observe: (untyped value, untyped subject) -> untyped
+  end
+end

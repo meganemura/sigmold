@@ -1,0 +1,14 @@
+module Tally
+  class Counter
+    def bump: () -> Integer
+    def value: () -> Integer
+    def reset: () -> Integer
+    %a{sigmold:untested} def inspect: () -> String
+  end
+end
+
+module Tally
+  class Plain
+    def go: () -> Integer
+  end
+end

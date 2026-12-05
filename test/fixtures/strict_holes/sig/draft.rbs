@@ -1,0 +1,8 @@
+class Draft
+  def total: (Integer) -> Integer
+  def other: (bool) -> Integer
+end
+
+class Integer
+  def double: () -> Integer
+end

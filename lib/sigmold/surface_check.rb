@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-require "rbs"
+require_relative "signature"
 
 module Sigmold
   # Compares the public methods a loaded namespace has with the public
@@ -19,24 +19,31 @@ module Sigmold
     # @rbs lib: String
     # @rbs return: Array[Gap]
     def self.gaps(namespace, sig:, lib:)
-      rbs = Object.const_get(:RBS) #: untyped
-      loader = rbs::EnvironmentLoader.new
-      sig.each { loader.add(path: Pathname(_1)) }
-      env = rbs::Environment.from_loader(loader).resolve_type_names
-      builder = rbs::DefinitionBuilder.new(env:)
+      signature = Signature.new(sig)
+      declared = signature.surface(namespace.name.to_s).group_by(&:owner)
       lib = File.expand_path(lib)
       modules(namespace).flat_map do |mod|
-        name = rbs::TypeName.parse("::#{mod.name}")
-        next [Gap.new(method: mod.name.to_s, where: :only_in_lib)] unless env.class_decls.key?(name)
+        owner = mod.name.to_s
+        next [Gap.new(method: owner, where: :only_in_lib)] unless signature.declared?(owner)
 
-        [["#", mod, builder.build_instance(name)], [".", mod.singleton_class, builder.build_singleton(name)]].flat_map do |mark, owner, definition|
-          ruby = owner.public_instance_methods(false).select { (owner.instance_method(_1).source_location&.first || "").start_with?(lib) }
-          declared = definition.methods.select { |_, m| m.public? && m.defined_in == name }.keys
-          hidden = declared.select { owner.private_method_defined?(_1) || owner.protected_method_defined?(_1) }
-          (ruby - declared - [:initialize]).map { Gap.new(method: "#{mod.name}#{mark}#{_1}", where: :only_in_lib) } +
-            hidden.map { Gap.new(method: "#{mod.name}#{mark}#{_1}", where: :only_in_sig) }
+        mine = declared.fetch(owner, [])
+        sides = [["#", mod, mine.reject(&:singleton)], [".", mod.singleton_class, mine.select(&:singleton)]] #: Array[[String, Module, Array[Signature::Entry]]]
+        sides.flat_map do |mark, side, entries|
+          ruby = side.public_instance_methods(false).select { (side.instance_method(_1).source_location&.first || "").start_with?(lib) }
+          names = entries.map(&:name)
+          hidden = names.select { side.private_method_defined?(_1) || side.protected_method_defined?(_1) }
+          (ruby - names - [:initialize]).map { Gap.new(method: "#{owner}#{mark}#{_1}", where: :only_in_lib) } +
+            hidden.map { Gap.new(method: "#{owner}#{mark}#{_1}", where: :only_in_sig) }
         end
       end
+    end
+
+    # @rbs gaps: Array[Gap]
+    # @rbs return: String
+    def self.report(gaps)
+      return "surface: sig/ shows every public method and only those\n" if gaps.empty?
+
+      gaps.map { "#{_1.method}: #{_1.where == :only_in_lib ? 'public in lib/, not in sig/' : 'public in sig/, private in lib/'}\n" }.join
     end
 
     # @rbs mod: Module

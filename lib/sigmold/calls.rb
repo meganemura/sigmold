@@ -1,0 +1,75 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "tmpdir"
+require_relative "signature"
+
+module Sigmold
+  # Runs the tests with a recorder and compares what they call with what the
+  # signature declares. A test that calls past sig/ pins a method a reader
+  # of sig/ cannot see, and a rewrite from sig/ cannot know. A declared
+  # method no test calls is shape the tests leave open.
+  module Calls
+    Gap = Data.define(
+      :id,    #: String
+      :where, #: :outside_sig | :untested
+      :at     #: String?
+    )
+
+    # Owners mark a declared method that tests need not call with this
+    # annotation, such as an `inspect` kept for people.
+    ALLOW = "sigmold:untested"
+
+    # Runs +command+ with the recorder loaded and returns what it called.
+    #
+    # @rbs namespace: String
+    # @rbs command: Array[String]
+    # @rbs from: String
+    # @rbs out: (String | IO)?
+    # @rbs return: [Hash[String, String], Process::Status]
+    def self.record(namespace, command, from: "test", out: nil)
+      Dir.mktmpdir("sigmold-calls") do |dir|
+        recorder = File.expand_path("calls_recorder.rb", File.dirname(__FILE__))
+        env = {
+          "SIGMOLD_CALLS_NAMESPACE" => namespace, "SIGMOLD_CALLS_OUT" => dir,
+          "SIGMOLD_CALLS_FROM" => File.expand_path(from),
+          "RUBYOPT" => [ENV["RUBYOPT"], "-r#{recorder}"].compact.join(" ")
+        }
+        out ? system(env, *command, out:, err: out) : system(env, *command)
+        status = $? #: Process::Status
+        seen = {} #: Hash[String, String]
+        Dir.glob(File.join(dir, "*.tsv")).each do |file|
+          File.readlines(file, chomp: true).each { |line| id, at = line.split("\t", 2); seen[id.to_s] ||= at.to_s }
+        end
+        [seen, status]
+      end
+    end
+
+    # @rbs seen: Hash[String, String]
+    # @rbs signature: Signature
+    # @rbs namespace: String
+    # @rbs return: Array[Gap]
+    def self.gaps(seen, signature, namespace)
+      entries = signature.surface(namespace)
+      declared = entries.map(&:id)
+      outside = (seen.keys - declared).sort.map { Gap.new(id: _1, where: :outside_sig, at: seen[_1]) }
+      # A `new` the signature does not declare is the one every class has:
+      # nothing to pin. Ruby 3.5 and later also make it without an event a
+      # recorder can see.
+      untested = entries.reject { seen.key?(_1.id) || _1.annotations.include?(ALLOW) || (_1.name == :new && !signature.own?(_1)) }
+                        .map { Gap.new(id: _1.id, where: :untested, at: _1.location) }
+      outside + untested.sort_by(&:id)
+    end
+
+    # @rbs gaps: Array[Gap]
+    # @rbs return: String
+    def self.report(gaps)
+      return "calls: the tests call the signature and all of it\n" if gaps.empty?
+
+      gaps.map do |gap|
+        text = gap.where == :outside_sig ? "a test calls it and sig/ does not declare it public" : "sig/ declares it and no test calls it"
+        "#{gap.id}: #{text} (#{gap.at})\n"
+      end.join
+    end
+  end
+end

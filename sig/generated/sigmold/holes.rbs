@@ -2,9 +2,7 @@
 
 module Sigmold
   # Lists the holes of a project, each with the type it must become and the
-  # local variables in scope there, as Steep infers them. It reads Steep's
-  # own type check service, which is not a public API, so this file is the
-  # one place that touches it.
+  # local variables in scope there, as Steep infers them.
   module Holes
     class Found < Data
       attr_reader path(): String
@@ -31,19 +29,28 @@ module Sigmold
     # @rbs return: Array[Found]
     def self.find: (String root) -> Array[Found]
 
+    # @rbs check: Typecheck
     # @rbs return: Array[Found]
-    def self.in_file: (untyped service, untyped target, untyped path, untyped typing, untyped text) -> Array[Found]
+    def self.within: (Typecheck check) -> Array[Found]
 
     # `Sigmold.hole(...)` or a bare `hole(...)`.
+    #
+    # @rbs node: untyped
     def self.hole_call?: (untyped node) -> bool
 
+    # @rbs error: untyped
+    # @rbs range: untyped
     def self.covers?: (untyped error, untyped range) -> bool
-
-    # The type environment at one position, as the editor's hover sees it.
-    def self.context_at: (untyped service, untyped target, untyped path, untyped text, untyped position) -> untyped
 
     # @rbs found: Array[Found]
     # @rbs return: String
     def self.report: (Array[Found] found) -> String
+  end
+
+  # Walks a Parser AST, which Steep's typing holds.
+  module Nodes
+    # @rbs node: untyped
+    # @rbs return: Array[untyped]
+    def self.each: (untyped node) -> Array[untyped]
   end
 end
