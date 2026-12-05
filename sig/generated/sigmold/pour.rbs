@@ -16,12 +16,14 @@ module Sigmold
 
       attr_reader tests(): bool?
 
-      def self.new: (String label, String dir, String path, bool written, bool? tests) -> instance
-                  | (label: String, dir: String, path: String, written: bool, tests: bool?) -> instance
+      attr_reader kept(): bool
 
-      def self.members: () -> [ :label, :dir, :path, :written, :tests ]
+      def self.new: (String label, String dir, String path, bool written, bool? tests, bool kept) -> instance
+                  | (label: String, dir: String, path: String, written: bool, tests: bool?, kept: bool) -> instance
 
-      def members: () -> [ :label, :dir, :path, :written, :tests ]
+      def self.members: () -> [ :label, :dir, :path, :written, :tests, :kept ]
+
+      def members: () -> [ :label, :dir, :path, :written, :tests, :kept ]
     end
 
     # Copies +files+ from the current folder into +into+, leaves +file+

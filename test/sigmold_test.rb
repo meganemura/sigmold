@@ -53,6 +53,20 @@ class SigmoldTest < Minitest::Test
     assert_empty found
   end
 
+  def test_an_argument_a_new_refused_follows_from_the_question_about_that_new
+    diff = ->(ops) { Sigmold::Difference.new(key: "", ops:, seen: { "a" => 1, "b" => 2 }) }
+    found = {
+      "new -> returns: a | b" => [diff.([1])],
+      "an argument of eq? -> raises ArgumentError: a | b" => [diff.([2]), diff.([3])],
+      "an argument of lt? -> raises ArgumentError: a=b | c" => [diff.([4])]
+    }
+    report = Sigmold.report(found, impls("a", "b"), runs: 10)
+
+    assert_match(/^10 runs, 4 differ, 2 questions$/, report)
+    assert_match(/^   the same split stops 2 more runs: an argument of eq\? -> raises ArgumentError$/, report)
+    assert_match(/^\d\. \[1\] an argument of lt\?/, report)
+  end
+
   def test_the_public_surface_drops_private_methods_and_instance_variables
     rbs = <<~RBS
       class Hold

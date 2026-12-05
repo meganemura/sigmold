@@ -15,7 +15,8 @@ module Sigmold
       :dir,     #: String
       :path,    #: String
       :written, #: bool
-      :tests    #: bool?
+      :tests,   #: bool?
+      :kept     #: bool
     )
 
     # Copies +files+ from the current folder into +into+, leaves +file+
@@ -70,7 +71,10 @@ module Sigmold
         path = File.join(dir, file)
         written = File.file?(path)
         tests = test && written ? system("sh", "-c", test, chdir: dir, out: File::NULL, err: File::NULL) == true : nil
-        Rewrite.new(label:, dir:, path:, written:, tests:)
+        # The agent may declare its private parts in the signature; the
+        # public part is the mold and stays as it was.
+        kept = Surface.public_only(File.read(File.join(dir, sig))) == Surface.public_only(File.read(sig))
+        Rewrite.new(label:, dir:, path:, written:, tests:, kept:)
       end
     end
 
@@ -85,6 +89,7 @@ module Sigmold
     def self.report(rewrites)
       rewrites.map do |r|
         state = if !r.written then "wrote nothing"
+                elsif !r.kept then "changed the public signature"
                 elsif r.tests.nil? then "written"
                 else r.tests ? "written, tests pass" : "written, tests fail"
                 end

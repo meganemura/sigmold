@@ -59,6 +59,9 @@ module Sigmold
     def own?: (Entry entry) -> bool
 
     # @rbs name: String
+    def class_named?: (String name) -> bool
+
+    # @rbs name: String
     def declared?: (String name) -> bool
 
     # Every public method declared under +namespace+. `new` counts as

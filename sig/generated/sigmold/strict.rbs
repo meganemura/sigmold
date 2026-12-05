@@ -58,6 +58,23 @@ module Sigmold
 
     HOLE: ::String
 
+    ATTRIBUTES: Hash[Symbol, Array[String]]
+
+    # Steep does not count `attr_reader :name` in Ruby as the method an RBS
+    # `attr_reader name: T` declares, and says the method is missing.
+    #
+    # @rbs error: untyped
+    def self.attribute?: (untyped error) -> bool
+
+    # The methods the attr_ calls directly in a class body define, not
+    # those of a class nested in it. Steep's own nodes, such as a type
+    # assertion, sit among the parser's and are passed over.
+    #
+    # @rbs node: untyped
+    # @rbs top: bool
+    # @rbs return: Array[String]
+    def self.attributes: (untyped node, ?top: bool) -> Array[String]
+
     # @rbs checked: Typecheck::Checked
     # @rbs return: Array[Finding]
     def self.comments: (Typecheck::Checked checked) -> Array[Finding]

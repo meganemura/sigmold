@@ -1,5 +1,7 @@
 module Tally
   class Counter
+    include Comparable
+    def <=>: (Counter other) -> Integer
     def bump: () -> Integer
     def value: () -> Integer
     def reset: () -> Integer

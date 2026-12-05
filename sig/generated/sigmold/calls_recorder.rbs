@@ -9,7 +9,8 @@ module Sigmold
     # @rbs namespace: String
     # @rbs from: String
     # @rbs out: String
-    def self.start: (String namespace, String from, untyped out) -> void
+    # @rbs lib: String
+    def self.start: (String namespace, String from, untyped out, String lib) -> void
 
     # The name of the module a method belongs to, when it is in the namespace.
     #

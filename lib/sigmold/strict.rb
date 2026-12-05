@@ -48,7 +48,7 @@ module Sigmold
     def self.diagnostics(checked)
       holes = Nodes.each(checked.typing.source.node).select { Holes.hole_call?(_1) }.map { _1.location.expression }
       checked.typing.errors.filter_map do |error|
-        next if hole_made?(error, holes)
+        next if hole_made?(error, holes) || attribute?(error)
 
         location = error.location
         line = (location.respond_to?(:start_line) ? location.start_line : location&.line) || 1
@@ -75,6 +75,35 @@ module Sigmold
     end
 
     HOLE = "::Sigmold::Hole"
+
+    ATTRIBUTES = { attr_reader: [""], attr_accessor: ["", "="], attr_writer: ["="] }.freeze #: Hash[Symbol, Array[String]]
+
+    # Steep does not count `attr_reader :name` in Ruby as the method an RBS
+    # `attr_reader name: T` declares, and says the method is missing.
+    #
+    # @rbs error: untyped
+    def self.attribute?(error) #: bool
+      return false unless error.class.name.to_s.end_with?("::MethodDefinitionMissing") && error.kind == :instance
+
+      attributes(error.node).include?(error.missing_method.to_s)
+    end
+
+    # The methods the attr_ calls directly in a class body define, not
+    # those of a class nested in it. Steep's own nodes, such as a type
+    # assertion, sit among the parser's and are passed over.
+    #
+    # @rbs node: untyped
+    # @rbs top: bool
+    # @rbs return: Array[String]
+    def self.attributes(node, top: true)
+      return [] unless node.is_a?(Object.const_get("Parser::AST::Node")) && (top || !%i[class module sclass].include?(node.type))
+
+      if node.type == :send && node.children[0].nil? && (suffixes = ATTRIBUTES[node.children[1]])
+        names = node.children.drop(2).select { %i[sym str].include?(_1.type) }.map { _1.children[0].to_s }
+        return names.product(suffixes).map(&:join)
+      end
+      node.children.flat_map { attributes(_1, top: false) }
+    end
 
     # @rbs checked: Typecheck::Checked
     # @rbs return: Array[Finding]

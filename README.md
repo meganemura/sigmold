@@ -29,8 +29,8 @@ sigmold checks the mold, so people can write and review only `sig/` and the test
 - `sigmold strict [DIR]` lists every Steep diagnostic at any level, `untyped` in type comments, `steep:ignore`, and `untyped` in public signatures. A Steepfile's defaults show `case/in` (UnsupportedSyntax) only as a hint, and Steep does not check its body. When `untyped` in a signature is meant, mark it `%a{sigmold:untyped}`.
 - `sigmold surface NAMESPACE` lists public methods that `lib/` has and `sig/` does not declare, and methods that `sig/` declares public while `lib/` keeps them private. rbs-inline does not read `private_class_method :name`, so this happens.
 - `sigmold calls NAMESPACE -- TEST COMMAND` runs the tests and lists the methods of NAMESPACE they call that `sig/` does not declare public, and the declared methods no test calls. Mark one that needs no test `%a{sigmold:untested}`.
-- `sigmold pour FILE --sig SIG --agent CMD --into DIR --test CMD --root MOD --const CLASS [--times N]` writes FILE again N times (2 by default), each in a copy of the checkout without FILE and with SIG cut to its public surface. CMD gets the brief on its standard input and in `SIGMOLD_BRIEF`. The rewrites that pass the tests are compared as `gaps` does.
-- `sigmold gaps --root MOD --const CLASS original=PATH rewrite=PATH...` runs the same random calls on each version and groups where they part. The calls come from the signature: `new`, then public methods with values drawn from their parameter types. An error counts by its class; add `--messages` to compare its message too. Put a key you leave free in `--free FILE`. `--explorer E.rb` replaces the drawn calls with your own.
+- `sigmold pour FILE --sig SIG --agent CMD --into DIR --test CMD --const CLASS [--times N]` writes FILE again N times (2 by default), each in a copy of the checkout without FILE and with SIG cut to its public surface. CMD gets the brief on its standard input and in `SIGMOLD_BRIEF`. The agent may declare its private parts in SIG after a `private` line, so its code can pass `strict`; a rewrite that changes the public part does not count. The rewrites that pass the tests are compared as `gaps` does: with the original, or with each other when FILE is still all holes.
+- `sigmold gaps --const CLASS original=PATH rewrite=PATH...` runs the same random calls on each version and groups where they part. The calls come from the signature: `new`, then public instance and singleton methods with values drawn from their parameter types (a module gets only its own methods). A returned object of the namespace counts by what its readers return. An error counts by its class; add `--messages` to compare its message too. Put a key you leave free in `--free FILE`. `--explorer E.rb` replaces the drawn calls with your own.
 - `sigmold hide FILE --sig SIG --into DIR` makes the copy `pour` gives the agent, and prints the brief.
 
 Each command exits 1 when it finds something, so CI can require none.
@@ -41,7 +41,7 @@ Each command exits 1 when it finds something, so CI can require none.
 
 ```
 $ sigmold pour lib/shop.rb --sig sig/shop.rbs --agent "claude -p --permission-mode acceptEdits" \
-    --into /tmp/pour --test "ruby -Ilib test/cart_test.rb" --root Shop --const Cart
+    --into /tmp/pour --test "ruby -Ilib test/cart_test.rb" --const Shop::Cart
 rewrite1: written, tests pass (/tmp/pour/rewrite1/lib/shop.rb)
 rewrite2: written, tests pass (/tmp/pour/rewrite2/lib/shop.rb)
 
@@ -49,10 +49,13 @@ rewrite2: written, tests pass (/tmp/pour/rewrite2/lib/shop.rb)
 
 1. [56] total -> returns: original | rewrite1=rewrite2
    the rewrites agree and the original differs: check the original
-   ops: [[:new, [], {}, nil], [:add, [[:build, "Shop::Item", [], {"name"=>"b", "price"=>7}], 8], {}, nil], [:add, [[:build, "Shop::Item", [], {"name"=>"b", "price"=>-1}], 12], {}, nil], [:total, [], {}, nil]]
-   original: [[:new, :ok, :made], [:add, :ok, :self], [:add, :ok, :self], [:total, :ok, -20]]
-   rewrite1: [[:new, :ok, :made], [:add, :ok, :self], [:add, :ok, :self], [:total, :ok, 44]]
-   rewrite2: [[:new, :ok, :made], [:add, :ok, :self], [:add, :ok, :self], [:total, :ok, 44]]
+     cart = Shop::Cart.new
+     cart.add(Shop::Item.new(name: "b", price: 7), 8)
+     cart.add(Shop::Item.new(name: "b", price: -1), 12)
+     cart.total
+   original: => -20
+   rewrite1: => 44
+   rewrite2: => 44
 ```
 
 The signature said "adding an item already in the cart adds to its quantity", but not what "the same item" is.

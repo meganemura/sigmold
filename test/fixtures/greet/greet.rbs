@@ -1,0 +1,9 @@
+module Greet
+  class Name
+    attr_reader text: String
+    def initialize: (String text) -> void
+  end
+
+  def self.hello: (String name) -> String
+  def self.name_of: (String text) -> Name
+end

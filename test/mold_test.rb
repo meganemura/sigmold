@@ -15,14 +15,17 @@ class MoldTest < Minitest::Test
     require "sigmold/strict"
     found = Sigmold::Strict.find(File.join(FIXTURES, "strict"))
 
+    # `attr_reader :a` in Ruby implements `a`; `b` and `h` have no code.
     assert_equal [
+      ["lib/loose.rb", 2, "MethodDefinitionMissing"],
       ["lib/loose.rb", 2, "MethodDefinitionMissing"],
       ["lib/loose.rb", 5, "UnsupportedSyntax"],
       ["lib/loose.rb", 13, "untyped comment"],
       ["lib/loose.rb", 14, "UnannotatedEmptyCollection"],
       ["lib/loose.rb", 15, "steep:ignore"],
-      ["sig/loose.rbs", 4, "untyped in sig"]
+      ["sig/loose.rbs", 6, "untyped in sig"]
     ], found.map { [_1.path, _1.line, _1.rule] }
+    assert_equal ["::Loose#b", "::Loose#h"], found.select { _1.rule == "MethodDefinitionMissing" }.map { _1.message[/`(.*)`/, 1] }.sort
   end
 
   def test_strict_leaves_a_hole_to_holes
@@ -95,7 +98,24 @@ class MoldTest < Minitest::Test
     end
   end
 
-  def test_the_explorer_gives_blocks_trailing_arguments_and_leaves_out_outside_types
+def test_pour_lets_the_agent_declare_private_parts_and_nothing_public
+  require "sigmold/pour"
+  Dir.mktmpdir do |out|
+    kept = Dir.chdir(SHOP) do
+      files = `git ls-files`.split("\n")
+      write = "cp #{FIXTURES}/shop_rewrite.rb lib/shop.rb && ruby -i -pe"
+      private_part = %(#{write} '$_.sub!(/^  end\n/, %(\n    private\n\n    @kept: Integer\n  end\n)) if $. == 1 .. false' sig/shop.rbs)
+      public_part = %(#{write} '$_.sub!(/^  end\n/, %(    def more: () -> Integer\n  end\n))' sig/shop.rbs)
+      [private_part, public_part].map do |agent|
+        Sigmold::Pour.run(file: "lib/shop.rb", sig: "sig/shop.rbs", agent:, out: File.join(out, agent.size.to_s), files:, times: 1).first.kept
+      end
+    end
+
+    assert_equal [true, false], kept
+  end
+end
+
+def test_the_explorer_gives_blocks_trailing_arguments_and_leaves_out_outside_types
     require "sigmold/explore"
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "bag.rbs"), <<~RBS)
@@ -116,9 +136,33 @@ class MoldTest < Minitest::Test
 
       assert_equal ["Bag::Box#take"], explorer.skipped
       assert_equal %i[each put], calls.map(&:first).uniq.sort
-      assert calls.select { _1[0] == :each }.all? { _1[3] == [:block, nil] }
+      assert calls.select { _1[0] == :each }.all? { _1[3][0, 2] == [:block, nil] }
+      assert calls.any? { _1[3] && _1[3][2] }, "a block sometimes calls back into the object"
       assert calls.select { _1[0] == :put }.all? { _1[1].size == 2 && _1[1].last.is_a?(String) }
     end
+  end
+
+  def test_the_report_reads_as_ruby_calls_and_the_outcome_that_parts
+    require "sigmold/explore"
+    explorer = Sigmold::Explore.new(Sigmold::Signature.new([File.join(SHOP, "sig")]), "Shop::Cart", root: "Shop")
+    impls = [["original", File.join(SHOP, "lib/shop.rb")], ["rewrite", File.join(FIXTURES, "shop_rewrite.rb")]]
+            .map { Sigmold::Impl.new(_1, _2, root: "Shop", const: "Cart") }
+    found = Sigmold::Comparison.new(explorer, impls).run(runs: 300, seed: 1)
+    text = Sigmold.report(found.slice("add -> raises ArgumentError: original | rewrite"), impls, runs: 300, explorer:)
+
+    assert_includes text, "     cart = Shop::Cart.new\n     cart.add(Shop::Item.new("
+    assert_includes text, "   original: raises ArgumentError\n   rewrite: => :self\n"
+  end
+
+  def test_the_explorer_calls_a_module_and_compares_returned_objects_by_their_readers
+    require "sigmold/explore"
+    dir = File.join(FIXTURES, "greet")
+    explorer = Sigmold::Explore.new(Sigmold::Signature.new([File.join(dir, "greet.rbs")]), "Greet", root: "Greet")
+    impls = %w[a b].map { Sigmold::Impl.new(_1, File.join(dir, "#{_1}.rb"), root: "Greet", const: "") }
+    found = Sigmold::Comparison.new(explorer, impls).run(runs: 300, seed: 1)
+
+    assert_equal ["hello -> returns: a | b", "name_of -> returns: a | b"], found.keys.sort
+    assert_equal ['Greet.hello("")'], explorer.describe(found["hello -> returns: a | b"].first.ops)
   end
 
   def test_pour_hides_the_file_however_its_path_is_written

@@ -69,6 +69,11 @@ module Sigmold
     end
 
     # @rbs name: String
+    def class_named?(name) #: bool
+      class?(@env.class_decls.fetch(type_name(name)))
+    end
+
+    # @rbs name: String
     def declared?(name) #: bool
       @env.class_decls.key?(type_name(name))
     end

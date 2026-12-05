@@ -10,7 +10,8 @@ module Sigmold
     # @rbs namespace: String
     # @rbs from: String
     # @rbs out: String
-    def self.start(namespace, from, out) #: void
+    # @rbs lib: String
+    def self.start(namespace, from, out, lib) #: void
       seen = {} #: Hash[String, String]
       owners = {} #: Hash[Module, String | false]
       trace = TracePoint.new(:call, :c_call) do |tp|
@@ -24,8 +25,13 @@ module Sigmold
         next unless owner
 
         # For a Ruby method the first frame is the method itself; a C
-        # method has no frame of its own.
-        where = caller_locations(tp.event == :call ? 2 : 1, 1)&.first
+        # method has no frame of its own. A call that comes through a
+        # library, such as minitest's assert_operator, belongs to the code
+        # that called the library, so frames outside the tests and lib/ are
+        # passed over.
+        where = (caller_locations(tp.event == :call ? 2 : 1) || []).find do |at|
+          (at.absolute_path || at.path).then { _1&.start_with?(from) || _1&.start_with?(lib) }
+        end
         path = where&.absolute_path || where&.path
         next unless path&.start_with?(from)
 
@@ -54,5 +60,6 @@ module Sigmold
 end
 
 if (namespace = ENV["SIGMOLD_CALLS_NAMESPACE"]) && (out = ENV["SIGMOLD_CALLS_OUT"])
-  Sigmold::CallsRecorder.start(namespace, File.join(File.expand_path(ENV.fetch("SIGMOLD_CALLS_FROM", "test")), ""), out)
+  folder = ->(name, default) { File.join(File.expand_path(ENV.fetch(name, default)), "") }
+  Sigmold::CallsRecorder.start(namespace, folder.("SIGMOLD_CALLS_FROM", "test"), out, folder.("SIGMOLD_CALLS_LIB", "lib"))
 end

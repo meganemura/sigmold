@@ -1,4 +1,6 @@
 class Loose
+  attr_reader a: Integer
+  attr_reader b: Integer
   def f: (Integer | String) -> Integer
   def g: () -> Integer
   def h: (untyped) -> void

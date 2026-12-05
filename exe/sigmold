@@ -18,10 +18,11 @@
 # sigmold hide    FILE --sig SIG --into DIR
 #   Copies this checkout to DIR without FILE, with SIG cut to its public
 #   surface, and prints the brief for the agent that rewrites FILE.
-# sigmold pour    FILE --sig SIG --agent CMD --into DIR [--times N] [--test CMD] [--root MOD --const CLASS]
+# sigmold pour    FILE --sig SIG --agent CMD --into DIR [--times N] [--test CMD] [--const CLASS]
 #   Has the agent write FILE again N times from the mold alone, runs the
-#   tests on each, and with --root and --const compares them as gaps does.
-# sigmold gaps    --root MOD --const CLASS [--sig DIR | --explorer E.rb] LABEL=PATH... [--runs N] [--seed S] [--free FILE]
+#   tests on each, and with --const compares them as gaps does. A FILE made
+#   of holes has no code yet, so the rewrites are compared with each other.
+# sigmold gaps    --const CLASS [--sig DIR | --explorer E.rb] LABEL=PATH... [--runs N] [--seed S] [--free FILE]
 #   Runs the same random calls on the original (the first LABEL=PATH) and
 #   each rewrite, and groups where they part into questions.
 # Each command exits 1 when it finds something, so CI can require none.
@@ -59,20 +60,26 @@ end
 
 def gaps(options, labelled)
   require "sigmold/explore"
-  %i[root const].each { abort "sigmold gaps: --#{_1}" unless options[_1] }
+  abort "sigmold gaps: --const" unless options[:const]
+  # --const names the class in full, such as Shop::Cart; the module the file
+  # opens is its first part unless --root says otherwise. A name below
+  # --root, such as Cart, still works.
+  root = options[:root] || options[:const].split("::").first
+  full = options[:const] == root || options[:const].start_with?("#{root}::") ? options[:const] : "#{root}::#{options[:const]}"
+  below = full.delete_prefix(root).delete_prefix("::")
   explorer =
     if options[:explorer]
       load File.expand_path(options[:explorer])
       Object.const_get(:Explorer)
     else
-      Sigmold::Explore.new(Sigmold::Signature.new(options[:sigs] || ["sig"]), "#{options[:root]}::#{options[:const]}", root: options[:root], messages: options.fetch(:messages, false))
+      Sigmold::Explore.new(Sigmold::Signature.new(options[:sigs] || ["sig"]), full, root:, messages: options.fetch(:messages, false))
     end
-  impls = labelled.map { |label, path| Sigmold::Impl.new(label, path, root: options[:root], const: options[:const]) }
+  impls = labelled.map { |label, path| Sigmold::Impl.new(label, path, root:, const: below) }
   abort "sigmold gaps: give the original and at least one rewrite" if impls.size < 2
   free = options[:free] && File.exist?(options[:free]) ? File.readlines(options[:free], chomp: true).reject(&:empty?) : []
   found = Sigmold::Comparison.new(explorer, impls, free:).run(runs: options[:runs], seed: options[:seed])
   puts "not explored, no value of its parameter types can be drawn: #{explorer.skipped.join(', ')}" if explorer.respond_to?(:skipped) && explorer.skipped.any?
-  print Sigmold.report(found, impls, runs: options[:runs])
+  print Sigmold.report(found, impls, runs: options[:runs], explorer:)
   found.empty?
 end
 
@@ -123,12 +130,16 @@ when "pour"
   rewrites = Sigmold::Pour.run(file:, sig: options[:sig], agent: options[:agent], out: options[:into],
                                files: git_files, times: options[:times], test: options[:test])
   print Sigmold::Pour.report(rewrites)
-  written = rewrites.select(&:written)
+  written = rewrites.select { _1.written && _1.kept }
   passing = written.reject { _1.tests == false } # a rewrite the tests refuse says nothing new
   ok = written.size == rewrites.size && written.all? { _1.tests != false }
-  if options[:root] && options[:const] && passing.any?
+  # A file still made of holes is a mold with no code yet: the rewrites
+  # are compared with each other.
+  original = File.read(file).include?("Sigmold.hole") ? [] : [["original", file]]
+  versions = [*original, *passing.map { [_1.label, _1.path] }]
+  if options[:const] && versions.size > 1
     puts
-    ok = gaps(options, [["original", file], *passing.map { [_1.label, _1.path] }]) && ok
+    ok = gaps(options, versions) && ok
   end
   exit(ok ? 0 : 1)
 when "gaps"

@@ -14,8 +14,13 @@ module Sigmold
   # replays on every implementation the same way. A method whose parameter
   # type it cannot draw is left out and named in +skipped+.
   class Explore
-    STRINGS = ["a", "b", "tea", ""].freeze
+    # Text is drawn from pieces, so spaces, runs of spaces, newlines, long
+    # words, and the empty string all come up.
+    PIECES = ["a", "bc", "tea", "words", " ", "  ", "\n", "-", "1"].freeze
     SYMBOLS = %i[a b].freeze
+    # A type variable stands for keys and names more often than for
+    # numbers, and two names must sometimes collide.
+    VARIABLES = [:a, :b, "c"].freeze
     DEPTH = 2
 
     attr_reader :skipped #: Array[String]
@@ -35,9 +40,17 @@ module Sigmold
       @root = root
       @length = length
       entries = signature.entries(const)
+      # A module has no instance: its calls are its own singleton methods.
+      @made = signature.class_named?(const)
       @new = entries.find { _1.singleton && _1.name == :new }
-      @methods, skipped = entries.reject(&:singleton).partition { |e| e.types.any? { drawable?(_1) } }
+      callable = entries.reject { _1.singleton && _1.name == :new }
+      @methods, skipped = callable.partition { |e| e.types.any? { drawable?(_1) } }
       @skipped = skipped.map(&:id)
+      # What a `void` method returns is nobody's contract.
+      @void = entries.select { |e| e.types.all? { _1.type.return_type.to_s == "void" } }.map { op_name(_1) }
+      # Zero-argument methods that return something: what an object of the
+      # namespace shows when a call returns one.
+      @readers = {} #: Hash[String, Array[Symbol]]
     end
 
     # @rbs random: Random
@@ -45,13 +58,17 @@ module Sigmold
     def plan(random)
       made = @new && @new.types.select { drawable?(_1) }.sample(random:)
       nothing = [[], {}, nil] #: [Array[untyped], Hash[String, untyped], untyped]
-      first = [:new, *(made ? arguments(made, random) : nothing)]
+      first = @made ? [[:new, *(made ? arguments(made, random) : nothing)]] : [] #: Array[untyped]
       calls = Array.new(random.rand(@length)) do
         entry = @methods.sample(random:) or break []
         type = entry.types.select { drawable?(_1) }.sample(random:)
-        [entry.name, *arguments(type, random)]
+        args, keywords, block = arguments(type, random)
+        # A block sometimes calls back into the object it was given to, the
+        # way a callback does; that is where implementations part most.
+        block = [*block, inner_call(random)] if block && random.rand(3).zero?
+        [op_name(entry), args, keywords, block]
       end
-      [first, *calls]
+      [*first, *calls]
     end
 
     # One entry per operation: what it returned or raised, and what the
@@ -67,20 +84,48 @@ module Sigmold
       value_of = ->(node) { build(node, resolve, subject) }
       ops.map do |name, args, keywords, block|
         yielded = [] #: Array[untyped]
-        outcome = attempt(subject) do
+        # An argument that cannot be built, such as an object of the
+        # namespace its own `new` refuses, says nothing about this call.
+        values = [] #: Array[untyped]
+        options = {} #: Hash[Symbol, untyped]
+        built = attempt(subject) do
           values = value_of.(args)
-          options = value_of.(keywords).transform_keys(&:to_sym) #: Hash[Symbol, untyped]
-          proc = block && ->(*given) { yielded << observe(given, subject); value_of.(block[1]) }
+          options = value_of.(keywords).transform_keys(&:to_sym)
+        end
+        next [name, :argument, *built.drop(1)] if built[0] == :err
+
+        outcome = attempt(subject) do
+          proc = block && lambda do |*given|
+            yielded << observe(given, subject)
+            if (inner = block[2])
+              yielded << [:inside, inner[0], *attempt(subject) do
+                extra = value_of.(inner[2]).transform_keys(&:to_sym) #: Hash[Symbol, untyped]
+                result = (inner[0].is_a?(String) ? klass : subject).public_send(inner[0].to_sym, *value_of.(inner[1]), **extra)
+                @void.include?(inner[0]) ? :void : result
+              end]
+            end
+            value_of.(block[1])
+          end
           if name == :new
             subject = klass.new(*values, **options, &proc)
             :made
           else
-            subject.public_send(name, *values, **options, &proc)
+            result = (name.is_a?(String) ? klass : subject).public_send(name.to_sym, *values, **options, &proc)
+            @void.include?(name) ? :void : result
           end
         end
         yielded.empty? ? [name, *outcome] : [name, *outcome, [:yielded, yielded]]
       end
     end
+
+    # Shrinking keeps the call that makes the object: without it every
+    # later call would fail on nil, which says nothing about the class.
+    #
+    # @rbs op: Array[untyped]
+    def kept?(op) = op[0] == :new #: bool
+
+    # @rbs step: untyped
+    def telling?(step) = step.is_a?(Array) && step[1] == :argument #: bool
 
     # Each operation is a step, so a key names the first call that parts.
     #
@@ -93,10 +138,83 @@ module Sigmold
     def label(step)
       return "end of run" if step.nil?
 
-      "#{step[0]} -> #{step[1] == :ok ? 'returns' : "raises #{step[2]}"}"
+      text = case step[1]
+             when :ok then "#{step[0]} -> returns"
+             when :argument then "an argument of #{step[0]} -> raises #{step[2]}"
+             else "#{step[0]} -> raises #{step[2]}"
+             end
+      # A call the block makes back into the object is its own question.
+      yielded = step.find { _1.is_a?(Array) && _1[0] == :yielded }
+      inside = yielded && yielded[1].find { _1.is_a?(Array) && _1[0] == :inside }
+      inside ? "#{text}, its block calls #{inside[1]}" : text
+    end
+
+    # The operations as Ruby a person reads, one call per line.
+    #
+    # @rbs ops: Array[untyped]
+    # @rbs return: Array[String]
+    def describe(ops)
+      me = @const.split("::").last.to_s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase
+      ops.map do |name, args, keywords, block|
+        call = if name == :new then "#{me} = #{@const}.new"
+               elsif name.is_a?(String) then "#{@const}.#{name}"
+               else "#{me}.#{name}"
+               end
+        list = [*args.map { ruby(_1, me) }, *keywords.map { "#{_1}: #{ruby(_2, me)}" }]
+        call += "(#{list.join(', ')})" unless list.empty?
+        if block
+          inner = block[2] && "#{block[2][0].is_a?(String) ? @const : me}.#{block[2][0]}(#{[*block[2][1].map { ruby(_1, me) }, *block[2][2].map { "#{_1}: #{ruby(_2, me)}" }].join(', ')}); "
+          call += " { #{inner}#{ruby(block[1], me)} }"
+        end
+        call
+      end
     end
 
     private
+
+    # @rbs node: untyped
+    # @rbs me: String
+    # @rbs return: String
+    def ruby(node, me)
+      if node == [:subject] then me
+      elsif node.is_a?(Array) && node[0] == :build
+        _, name, args, keywords = node
+        list = [*args.map { ruby(_1, me) }, *keywords.map { "#{_1}: #{ruby(_2, me)}" }]
+        "#{name}.new(#{list.join(', ')})"
+      elsif node.is_a?(Array) then "[#{node.map { ruby(_1, me) }.join(', ')}]"
+      elsif node.is_a?(Hash) then "{#{node.map { "#{ruby(_1, me)} => #{ruby(_2, me)}" }.join(', ')}}"
+      else node.inspect
+      end
+    end
+
+    # A call the block makes on the object, without a block of its own.
+    #
+    # @rbs random: Random
+    # @rbs return: Array[untyped]?
+    def inner_call(random)
+      entry = @methods.reject { |e| e.types.all? { _1.block&.required } }.sample(random:) or return nil
+      type = entry.types.select { drawable?(_1) && !_1.block&.required }.sample(random:) or return nil
+      args, keywords, = arguments(type, random)
+      [op_name(entry), args, keywords]
+    end
+
+    # An instance method's operation is its Symbol, a singleton method's
+    # its String, so one plan holds both.
+    #
+    # @rbs entry: Signature::Entry
+    # @rbs return: Symbol | String
+    def op_name(entry)
+      entry.singleton ? entry.name.to_s : entry.name
+    end
+
+    # @rbs owner: String
+    # @rbs return: Array[Symbol]
+    def readers_of(owner)
+      @signature.entries(owner).reject(&:singleton).filter_map do |e|
+        e.name if e.types.any? { |t| params_of(t).empty? && t.block.nil? && t.type.return_type.to_s != "void" } &&
+                  !e.name.end_with?("!") && !%i[hash dup clone freeze].include?(e.name)
+      end
+    end
 
     # @rbs type: untyped
     def drawable?(type) #: bool
@@ -113,7 +231,7 @@ module Sigmold
     # @rbs depth: Integer
     def draw?(type, depth) #: bool
       case kind(type)
-      when :base, :literal, :instance then true
+      when :base, :literal, :instance, :variable then true
       when :union then type.types.all? { draw?(_1, depth) }
       when :optional then draw?(type.type, depth)
       when :tuple then type.types.all? { draw?(_1, depth) }
@@ -162,6 +280,7 @@ module Sigmold
       when :generic then generic(type, random, depth)
       when :build then build_node(type, random, depth)
       when :instance then [:subject]
+      when :variable then VARIABLES.sample(random:)
       else base(type, random)
       end
     end
@@ -173,7 +292,7 @@ module Sigmold
       case type.to_s
       when "::Integer" then random.rand(-2..12)
       when "::Float" then random.rand(-2..12) / 2.0
-      when "::String" then STRINGS.sample(random:)
+      when "::String" then Array.new(random.rand(0..5)) { PIECES.sample(random:) }.join
       when "::Symbol" then SYMBOLS.sample(random:)
       when "bool", "boolish" then random.rand(2).zero?
       when "nil", "void" then nil
@@ -218,6 +337,7 @@ module Sigmold
       when "Record" then :record
       when "Bool", "Nil", "Void", "Top" then :base
       when "Instance", "Self" then :instance
+      when "Variable" then :variable
       when "ClassInstance"
         name = type.name.to_s
         if %w[::Array ::Hash].include?(name) then :generic
@@ -289,17 +409,25 @@ module Sigmold
     #
     # @rbs value: untyped
     # @rbs subject: untyped
+    # @rbs depth: Integer
     # @rbs return: untyped
-    def observe(value, subject)
+    def observe(value, subject, depth = 0)
       case value
       when Integer, Float, String, Symbol, nil, true, false then value
-      when Array then value.map { observe(_1, subject) }
-      when Hash then value.to_h { [observe(_1, subject), observe(_2, subject)] }
+      when Array then value.map { observe(_1, subject, depth) }
+      when Hash then value.to_h { [observe(_1, subject, depth), observe(_2, subject, depth)] }
       else
         return :self if subject && value.equal?(subject)
         return [value.class.name, observe(value.to_h, subject)] if value.is_a?(Data)
 
-        [:object, value.class.name]
+        # An object of the namespace shows what its readers return, so two
+        # versions compare by value; one level deep, so a cycle ends.
+        owner = value.class.name.to_s.sub(/\A[^:]+(?=::)/) { _1.start_with?("SigmoldImpl") ? @root : _1 }
+        none = [] #: Array[Symbol]
+        readers = depth.zero? ? (@readers[owner] ||= @signature.declared?(owner) ? readers_of(owner) : none) : none
+        return [:object, value.class.name] if readers.empty?
+
+        [value.class.name, readers.to_h { |m| [m, attempt(subject) { observe(value.public_send(m), subject, depth + 1) }] }]
       end
     end
   end

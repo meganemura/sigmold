@@ -123,7 +123,11 @@ module Sigmold
       firsts = seen.transform_values { @explorer.respond_to?(:steps) ? @explorer.steps(_1) : [_1] }
       length = firsts.values.map(&:size).max || 0
       index = (0...length).find { |i| firsts.values.map { _1[i] }.uniq.size > 1 } || length
-      step = @explorer.respond_to?(:label) ? @explorer.label(firsts.values.first[index]) : "step #{index}"
+      at = firsts.values.map { _1[index] }
+      # The step one version names most exactly, such as an argument it could
+      # not build, names the question better than the first version's.
+      named = (@explorer.respond_to?(:telling?) && at.find { @explorer.telling?(_1) }) || at.first
+      step = @explorer.respond_to?(:label) ? @explorer.label(named) : "step #{index}"
       groups = firsts.group_by { |_, steps| steps[index] }.values.map { |pairs| pairs.map(&:first).sort.join("=") }
       "#{step}: #{groups.sort.join(' | ')}"
     end
@@ -135,6 +139,10 @@ module Sigmold
     def shrink(diff)
       loop do
         smaller = diff.ops.each_index.lazy.filter_map do |i|
+          # An explorer can keep an operation the rest depend on, such as
+          # the call that makes the object.
+          next if @explorer.respond_to?(:kept?) && @explorer.kept?(diff.ops[i])
+
           ops = diff.ops.dup.tap { _1.delete_at(i) }
           again = differ(ops)
           again if again && again.key == diff.key
@@ -146,23 +154,60 @@ module Sigmold
     end
   end
 
+  # The key of a step whose argument could not be built (Explore#label).
+  FOLLOWS = "an argument of "
+
   # Writes the report: one section per key, most frequent first, with the
   # shrunk operations and what each implementation did.
   #
   # @rbs found: Hash[String, Array[Difference]]
   # @rbs impls: Array[Impl]
   # @rbs runs: Integer
+  # @rbs explorer: untyped
   # @rbs return: String
-  def self.report(found, impls, runs:)
-    lines = ["#{runs} runs, #{found.values.sum(&:size)} differ, #{found.size} questions"]
-    found.sort_by { -_2.size }.each_with_index do |(key, cases), n|
+  def self.report(found, impls, runs:, explorer: nil)
+    # An argument that one version could not build, such as an object its
+    # `new` refused, follows from the question about that `new` when the
+    # versions split the same way; it is no question of its own.
+    split = ->(key) { key.split(": ", 2).last }
+    follows = found.keys.select do |k|
+      k.start_with?(FOLLOWS) && found.keys.any? { |o| !o.start_with?(FOLLOWS) && split.(o) == split.(k) }
+    end
+    asked = found.reject { |k, _| follows.include?(k) }
+    lines = ["#{runs} runs, #{found.values.sum(&:size)} differ, #{asked.size} questions"]
+    asked.sort_by { -_2.size }.each_with_index do |(key, cases), n|
       first = cases.first or next
       lines << "" << "#{n + 1}. [#{cases.size}] #{key}"
       lines << "   #{triage(key, impls)}"
-      lines << "   ops: #{first.ops.inspect}"
-      first.seen.each { |label, seen| lines << "   #{label}: #{seen.inspect}" }
+      if explorer.respond_to?(:describe)
+        # Each step is the same up to the last call, so only the last call's
+        # outcome differs; print the calls as Ruby and that outcome.
+        explorer.describe(first.ops).each { lines << "     #{_1}" }
+        first.seen.each { |label, seen| lines << "   #{label}: #{outcome(seen)}" }
+      else
+        lines << "   ops: #{first.ops.inspect}"
+        first.seen.each { |label, seen| lines << "   #{label}: #{seen.inspect}" }
+      end
+      follows.select { split.(_1) == split.(key) }.each do |k|
+        lines << "   the same split stops #{found.fetch(k).size} more runs: #{k.split(': ', 2).first}"
+      end
     end
     lines.join("\n") + "\n"
+  end
+
+  # The last step of an observation, as a person reads it.
+  #
+  # @rbs seen: untyped
+  # @rbs return: String
+  def self.outcome(seen)
+    step = seen.is_a?(Array) ? seen.last : seen
+    return seen.inspect unless step.is_a?(Array)
+
+    _, kind, *rest = step
+    last = rest.last
+    saw = last.is_a?(Array) && last[0] == :yielded ? rest.pop && last[1] : nil
+    text = kind == :ok ? "=> #{rest.first.inspect}" : "raises #{rest.join(': ')}"
+    saw ? "#{text}, the block saw #{saw.inspect}" : text
   end
 
   # The first label is the original. When every rewrite agrees and only the
@@ -176,6 +221,9 @@ module Sigmold
     groups = key.split(": ", 2).last.to_s.split(" | ").map { _1.split("=") }
     original = impls.first&.label
     rewrites = impls.drop(1).map(&:label)
+    # Poured from a mold with no code yet, every version is a rewrite.
+    return "the rewrites disagree: open spec, decide contract or free" if original.to_s.start_with?("rewrite")
+
     if rewrites.size > 1 && groups.any? { |g| g.sort == rewrites.sort }
       "the rewrites agree and the original differs: check the original"
     elsif rewrites.size > 1 && groups.none? { |g| (rewrites - g).empty? }

@@ -30,8 +30,8 @@ sigmold はその鋳型を調べます。
 - `sigmold strict [DIR]` は、どのレベルの Steep の診断も、型コメントの `untyped`、`steep:ignore`、public なシグネチャの `untyped` も出します。Steepfile の既定では `case/in`(UnsupportedSyntax)はヒントとしか出ず、その中身を Steep は検査しません。シグネチャの `untyped` がわざとなら、`%a{sigmold:untyped}` を付けます。
 - `sigmold surface NAMESPACE` は、`lib/` では public なのに `sig/` にないメソッドと、`sig/` では public なのに `lib/` では private なメソッドを出します。rbs-inline は `private_class_method :name` を読まないので、後者は起こります。
 - `sigmold calls NAMESPACE -- テストのコマンド` は、テストを走らせ、テストが呼んだのに `sig/` が public と言っていない NAMESPACE のメソッドと、どのテストも呼んでいない宣言済みのメソッドを出します。テストの要らないものには `%a{sigmold:untested}` を付けます。
-- `sigmold pour FILE --sig SIG --agent CMD --into DIR --test CMD --root MOD --const CLASS [--times N]` は、FILE を N 回(既定は 2 回)書き直させます。毎回、FILE を除き SIG を公開面だけにしたチェックアウトの写しを使います。CMD は指示を標準入力と `SIGMOLD_BRIEF` で受け取ります。テストが通った書き直しを、`gaps` と同じように比べます。
-- `sigmold gaps --root MOD --const CLASS original=PATH rewrite=PATH...` は、どの版にも同じ乱数の呼び出しを流し、分かれた所をまとめます。呼び出しはシグネチャから作ります。まず `new`、次に public なメソッドを、引数の型から作った値で呼びます。エラーはクラスで比べます。メッセージも比べるときは `--messages` を付けます。自由にするキーは `--free FILE` に書きます。`--explorer E.rb` を渡すと、作った呼び出しの代わりに自分の呼び出しを使います。
+- `sigmold pour FILE --sig SIG --agent CMD --into DIR --test CMD --const CLASS [--times N]` は、FILE を N 回(既定は 2 回)書き直させます。毎回、FILE を除き SIG を公開面だけにしたチェックアウトの写しを使います。CMD は指示を標準入力と `SIGMOLD_BRIEF` で受け取ります。エージェントは、自分のコードの非公開の部分を SIG の `private` 行のあとに書いてよく、それでコードが `strict` を通ります。公開の部分を変えた書き直しは数えません。テストが通った書き直しを、`gaps` と同じように比べます。元のコードと比べますが、FILE がまだ穴だけなら書き直し同士で比べます。
+- `sigmold gaps --const CLASS original=PATH rewrite=PATH...` は、どの版にも同じ乱数の呼び出しを流し、分かれた所をまとめます。呼び出しはシグネチャから作ります。まず `new`、次に public なインスタンスメソッドと特異メソッドを、引数の型から作った値で呼びます(モジュールは自分のメソッドだけ)。返ってきた名前空間のオブジェクトは、その読み出しメソッドが返す値で比べます。エラーはクラスで比べます。メッセージも比べるときは `--messages` を付けます。自由にするキーは `--free FILE` に書きます。`--explorer E.rb` を渡すと、作った呼び出しの代わりに自分の呼び出しを使います。
 - `sigmold hide FILE --sig SIG --into DIR` は、`pour` がエージェントに渡す写しを作り、指示を出します。
 
 どのコマンドも、何か見つけたら終了コード 1 なので、CI で「なし」を求められます。
@@ -43,7 +43,7 @@ sigmold はその鋳型を調べます。
 
 ```
 $ sigmold pour lib/shop.rb --sig sig/shop.rbs --agent "claude -p --permission-mode acceptEdits" \
-    --into /tmp/pour --test "ruby -Ilib test/cart_test.rb" --root Shop --const Cart
+    --into /tmp/pour --test "ruby -Ilib test/cart_test.rb" --const Shop::Cart
 rewrite1: written, tests pass (/tmp/pour/rewrite1/lib/shop.rb)
 rewrite2: written, tests pass (/tmp/pour/rewrite2/lib/shop.rb)
 
@@ -51,10 +51,13 @@ rewrite2: written, tests pass (/tmp/pour/rewrite2/lib/shop.rb)
 
 1. [56] total -> returns: original | rewrite1=rewrite2
    the rewrites agree and the original differs: check the original
-   ops: [[:new, [], {}, nil], [:add, [[:build, "Shop::Item", [], {"name"=>"b", "price"=>7}], 8], {}, nil], [:add, [[:build, "Shop::Item", [], {"name"=>"b", "price"=>-1}], 12], {}, nil], [:total, [], {}, nil]]
-   original: [[:new, :ok, :made], [:add, :ok, :self], [:add, :ok, :self], [:total, :ok, -20]]
-   rewrite1: [[:new, :ok, :made], [:add, :ok, :self], [:add, :ok, :self], [:total, :ok, 44]]
-   rewrite2: [[:new, :ok, :made], [:add, :ok, :self], [:add, :ok, :self], [:total, :ok, 44]]
+     cart = Shop::Cart.new
+     cart.add(Shop::Item.new(name: "b", price: 7), 8)
+     cart.add(Shop::Item.new(name: "b", price: -1), 12)
+     cart.total
+   original: => -20
+   rewrite1: => 44
+   rewrite2: => 44
 ```
 
 シグネチャには「カートにある品を足すと数が増える」とありましたが、「同じ品」が何かは書いていませんでした。

@@ -11,9 +11,15 @@ module Sigmold
   # replays on every implementation the same way. A method whose parameter
   # type it cannot draw is left out and named in +skipped+.
   class Explore
-    STRINGS: untyped
+    # Text is drawn from pieces, so spaces, runs of spaces, newlines, long
+    # words, and the empty string all come up.
+    PIECES: untyped
 
     SYMBOLS: untyped
+
+    # A type variable stands for keys and names more often than for
+    # numbers, and two names must sometimes collide.
+    VARIABLES: untyped
 
     DEPTH: ::Integer
 
@@ -41,6 +47,15 @@ module Sigmold
     # @rbs return: Array[untyped]
     def run: (untyped klass, Array[untyped] ops) -> Array[untyped]
 
+    # Shrinking keeps the call that makes the object: without it every
+    # later call would fail on nil, which says nothing about the class.
+    #
+    # @rbs op: Array[untyped]
+    def kept?: (Array[untyped] op) -> bool
+
+    # @rbs step: untyped
+    def telling?: (untyped step) -> bool
+
     # Each operation is a step, so a key names the first call that parts.
     #
     # @rbs observation: Array[untyped]
@@ -51,7 +66,35 @@ module Sigmold
     # @rbs return: String
     def label: (untyped step) -> String
 
+    # The operations as Ruby a person reads, one call per line.
+    #
+    # @rbs ops: Array[untyped]
+    # @rbs return: Array[String]
+    def describe: (Array[untyped] ops) -> Array[String]
+
     private
+
+    # @rbs node: untyped
+    # @rbs me: String
+    # @rbs return: String
+    def ruby: (untyped node, String me) -> String
+
+    # A call the block makes on the object, without a block of its own.
+    #
+    # @rbs random: Random
+    # @rbs return: Array[untyped]?
+    def inner_call: (Random random) -> Array[untyped]?
+
+    # An instance method's operation is its Symbol, a singleton method's
+    # its String, so one plan holds both.
+    #
+    # @rbs entry: Signature::Entry
+    # @rbs return: Symbol | String
+    def op_name: (Signature::Entry entry) -> (Symbol | String)
+
+    # @rbs owner: String
+    # @rbs return: Array[Symbol]
+    def readers_of: (String owner) -> Array[Symbol]
 
     # @rbs type: untyped
     def drawable?: (untyped type) -> bool
@@ -124,7 +167,8 @@ module Sigmold
     #
     # @rbs value: untyped
     # @rbs subject: untyped
+    # @rbs depth: Integer
     # @rbs return: untyped
-    def observe: (untyped value, untyped subject) -> untyped
+    def observe: (untyped value, untyped subject, ?Integer depth) -> untyped
   end
 end

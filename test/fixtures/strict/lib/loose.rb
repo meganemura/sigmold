@@ -16,4 +16,5 @@ class Loose
   end
 
   def i(_) = nil
+  attr_reader :a
 end

@@ -40,7 +40,13 @@ module Sigmold
         Work only inside #{into}. #{file} was removed. Write it again.
         Read only the public signature #{sig}, the tests, and the other files of lib/.
         Do not read README, CHANGELOG, docs, skills, or anything outside #{into}.
-        Do not edit tests or signatures. Run the tests that cover #{file}.
+        Do not edit the tests. Do not change what #{sig} declares. Your code's private
+        parts, its instance variables, constants, and private methods, may be
+        declared in #{sig} after a `private` line at the end of the class or module;
+        a private singleton method is written `private def self.name: ...`, because
+        RBS keeps `private` for instance methods. Write no `untyped` and no
+        `steep:ignore`. Run the tests that cover #{file}, and `steep check` when there
+        is a Steepfile.
         Report which behavior the signature and tests left open, and what you chose.
       BRIEF
     end

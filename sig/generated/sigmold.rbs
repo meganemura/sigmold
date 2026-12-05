@@ -80,14 +80,24 @@ module Sigmold
     def shrink: (Difference diff) -> Difference
   end
 
+  # The key of a step whose argument could not be built (Explore#label).
+  FOLLOWS: ::String
+
   # Writes the report: one section per key, most frequent first, with the
   # shrunk operations and what each implementation did.
   #
   # @rbs found: Hash[String, Array[Difference]]
   # @rbs impls: Array[Impl]
   # @rbs runs: Integer
+  # @rbs explorer: untyped
   # @rbs return: String
-  def self.report: (Hash[String, Array[Difference]] found, Array[Impl] impls, runs: Integer) -> String
+  def self.report: (Hash[String, Array[Difference]] found, Array[Impl] impls, runs: Integer, ?explorer: untyped) -> String
+
+  # The last step of an observation, as a person reads it.
+  #
+  # @rbs seen: untyped
+  # @rbs return: String
+  def self.outcome: (untyped seen) -> String
 
   # The first label is the original. When every rewrite agrees and only the
   # original differs, the original may hold an accident; when rewrites
