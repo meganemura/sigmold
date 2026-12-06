@@ -8,8 +8,15 @@ Gem::Specification.new do |spec|
   spec.summary = "Shape a Ruby class in RBS and tests first, and find where the shape does not yet decide the code"
   spec.authors = ["meganemura"]
   spec.homepage = "https://github.com/meganemura/sigmold"
+  spec.license = "MIT"
+  spec.metadata = {
+    "source_code_uri" => spec.homepage,
+    "changelog_uri" => "#{spec.homepage}/blob/main/CHANGELOG.md",
+    "bug_tracker_uri" => "#{spec.homepage}/issues",
+    "rubygems_mfa_required" => "true"
+  }
   spec.required_ruby_version = ">= 3.3"
-  spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "exe/*", "README*.md"]
+  spec.files = Dir["lib/**/*.rb", "sig/**/*.rbs", "exe/*", "README.md", "README.ja.md", "LICENSE", "CHANGELOG.md"]
   spec.bindir = "exe"
   spec.executables = ["sigmold"]
 end

@@ -104,11 +104,33 @@ end
 穴は型を教えてくれます。
 Steep 2.1 は `case/in` を型検査しないので、全部の場合を書く分岐は `case/when` と `Sigmold.absurd` で書きます。
 
+## 入れ方
+
+```ruby
+# Gemfile
+gem "sigmold", require: false
+gem "steep", require: false
+```
+
+```ruby
+# Steepfile
+target :lib do
+  signature "sig"
+  check "lib"
+  library "sigmold" # the type of Sigmold.hole; the gem ships its signatures
+end
+```
+
+`Sigmold.hole` を呼ぶコードには `require "sigmold/hole"` が要ります。
+これは他に何も読み込みません。
+
 ## 必要なもの
 
 Ruby 3.3 以上。
-`sigmold` をプロジェクトのバンドルに入れ、Steepfile の target に `library "sigmold"` を足します。
-gem がシグネチャを一緒に配るので、Steep が `Sigmold.hole` の型を知ります。
 `holes`、`strict`、`check` は Steep の型検査の仕組みを読むので、プロジェクトのバンドルに `steep` が要ります。
 `surface`、`calls`、`gaps` は `rbs` を使います。Steep と一緒に入ります。
 sigmold 自体は実行時の依存を持ちません。
+
+## ライセンス
+
+MIT

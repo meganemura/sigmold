@@ -98,8 +98,31 @@ end
 `raise NotImplementedError` passes Steep in silence; a hole names its type.
 Steep 2.1 does not type check `case/in`, so write exhaustive branches with `case/when` and `Sigmold.absurd`.
 
+## Install
+
+```ruby
+# Gemfile
+gem "sigmold", require: false
+gem "steep", require: false
+```
+
+```ruby
+# Steepfile
+target :lib do
+  signature "sig"
+  check "lib"
+  library "sigmold" # the type of Sigmold.hole; the gem ships its signatures
+end
+```
+
+Code that calls `Sigmold.hole` needs `require "sigmold/hole"`, which loads nothing else.
+
 ## Requirements
 
-Ruby 3.3 or later. Put `sigmold` in the project's bundle and add `library "sigmold"` to the Steepfile target, so Steep knows the type of `Sigmold.hole`; the gem ships its signatures. `holes`, `strict`, and `check` read Steep's type check service, so the project needs `steep` in its bundle. `surface`, `calls`, and `gaps` need `rbs`, which comes with Steep. sigmold itself has no runtime dependency.
+Ruby 3.3 or later. `holes`, `strict`, and `check` read Steep's type check service, so the project needs `steep` in its bundle. `surface`, `calls`, and `gaps` need `rbs`, which comes with Steep. sigmold itself has no runtime dependency.
+
+## License
+
+MIT
 
 [Japanese](README.ja.md)
