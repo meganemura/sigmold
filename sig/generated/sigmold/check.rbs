@@ -16,13 +16,14 @@ module Sigmold
   module Check
     FILE: ::String
 
-    # @rbs out: IO
-    def self.run: (untyped out) -> bool
+    # The command passes $stdout and the tests a StringIO. rbs-inline reads
+    # `out` in `# @rbs out:` as a keyword and drops the type, so the whole
+    # method type is written here.
+    # @rbs (IO | StringIO out) -> bool
+    def self.run: (IO | StringIO out) -> bool
 
-    # @rbs out: IO
-    # @rbs name: String
-    # @rbs &: () -> [bool, String]
-    def self.section: (untyped out, String name) { () -> [ bool, String ] } -> bool
+    # @rbs (IO | StringIO out, String name) { () -> [bool, String] } -> bool
+    def self.section: (IO | StringIO out, String name) { () -> [ bool, String ] } -> bool
 
     # @rbs namespace: String
     # @rbs feature: String?

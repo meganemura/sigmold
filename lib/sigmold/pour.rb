@@ -46,15 +46,9 @@ module Sigmold
     # Runs +agent+, a shell command, once per rewrite in a folder of its
     # own under +out+. The brief goes to its standard input and to
     # SIGMOLD_BRIEF. +test+, a shell command, runs after it in that folder.
+    # rbs-inline drops the type of `# @rbs out:`, so the method type is whole.
     #
-    # @rbs file: String
-    # @rbs sig: String
-    # @rbs agent: String
-    # @rbs out: String
-    # @rbs files: Array[String]
-    # @rbs times: Integer
-    # @rbs test: String?
-    # @rbs return: Array[Rewrite]
+    # @rbs (file: String, sig: String, agent: String, out: String, files: Array[String], ?times: Integer, ?test: String?) -> Array[Rewrite]
     def self.run(file:, sig:, agent:, out:, files:, times: 2, test: nil)
       file = clean(file) # `./lib/x.rb` names the same file git lists as `lib/x.rb`
       sig = clean(sig)

@@ -2,7 +2,7 @@
 target :lib do
   signature "sig"
   check "lib"
-  library "pathname", "json", "optparse", "fileutils", "tmpdir", "yaml", "prism"
+  library "pathname", "json", "optparse", "fileutils", "tmpdir", "yaml", "prism", "stringio"
 
   # Steep reports a node it cannot type as UnexpectedError and skips the rest
   # of that node. The default level is hint, so the check would pass.

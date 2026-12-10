@@ -7,11 +7,9 @@
 # changes no load order in the process it watches.
 module Sigmold
   module CallsRecorder
-    # @rbs namespace: String
-    # @rbs from: String
-    # @rbs out: String
-    # @rbs lib: String
-    def self.start(namespace, from, out, lib) #: void
+    # rbs-inline drops the type of `# @rbs out:`, so the method type is whole.
+    # @rbs (String namespace, String from, String out, String lib) -> void
+    def self.start(namespace, from, out, lib)
       seen = {} #: Hash[String, String]
       owners = {} #: Hash[Module, String | false]
       trace = TracePoint.new(:call, :c_call) do |tp|

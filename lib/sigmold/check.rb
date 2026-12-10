@@ -24,8 +24,11 @@ module Sigmold
   module Check
     FILE = "sigmold.yml"
 
-    # @rbs out: IO
-    def self.run(out) #: bool
+    # The command passes $stdout and the tests a StringIO. rbs-inline reads
+    # `out` in `# @rbs out:` as a keyword and drops the type, so the whole
+    # method type is written here.
+    # @rbs (IO | StringIO out) -> bool
+    def self.run(out)
       config = File.exist?(FILE) ? YAML.safe_load_file(FILE) : {} #: Hash[String, untyped]
       namespace = config["namespace"] or raise ArgumentError, "#{FILE}: name the namespace"
       sig = Array(config.fetch("sig", "sig"))
@@ -39,10 +42,8 @@ module Sigmold
       results.all?
     end
 
-    # @rbs out: IO
-    # @rbs name: String
-    # @rbs &: () -> [bool, String]
-    def self.section(out, name) #: bool
+    # @rbs (IO | StringIO out, String name) { () -> [bool, String] } -> bool
+    def self.section(out, name)
       ok, text = yield
       out.puts "== #{name}: #{ok ? 'ok' : 'found'}"
       out.print text

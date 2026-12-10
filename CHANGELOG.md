@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - The signature of `Sigmold.absurd` carries `%a{rbs:test:skip}`. Every call that reaches it breaks its `bot` parameter by design, so RBS's runtime type check no longer reports one.
+- The `out` parameter of `Sigmold::Check.run`, `Check.section`, `Calls.record`, `CallsRecorder.start`, and `Pour.run` has its type in `sig/` instead of `untyped`. `Check.run` and `Check.section` take `IO | StringIO`, so the signatures now need RBS's `stringio` library.
 
 ## [0.1.0]
 

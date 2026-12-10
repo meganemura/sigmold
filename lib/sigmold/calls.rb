@@ -21,12 +21,9 @@ module Sigmold
     ALLOW = "sigmold:untested"
 
     # Runs +command+ with the recorder loaded and returns what it called.
+    # rbs-inline drops the type of `# @rbs out:`, so the method type is whole.
     #
-    # @rbs namespace: String
-    # @rbs command: Array[String]
-    # @rbs from: String
-    # @rbs out: (String | IO)?
-    # @rbs return: [Hash[String, String], Process::Status]
+    # @rbs (String namespace, Array[String] command, ?from: String, ?out: (String | IO)?) -> [Hash[String, String], Process::Status]
     def self.record(namespace, command, from: "test", out: nil)
       Dir.mktmpdir("sigmold-calls") do |dir|
         recorder = File.expand_path("calls_recorder.rb", File.dirname(__FILE__))

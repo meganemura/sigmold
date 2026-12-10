@@ -6,11 +6,9 @@
 # changes no load order in the process it watches.
 module Sigmold
   module CallsRecorder
-    # @rbs namespace: String
-    # @rbs from: String
-    # @rbs out: String
-    # @rbs lib: String
-    def self.start: (String namespace, String from, untyped out, String lib) -> void
+    # rbs-inline drops the type of `# @rbs out:`, so the method type is whole.
+    # @rbs (String namespace, String from, String out, String lib) -> void
+    def self.start: (String namespace, String from, String out, String lib) -> void
 
     # The name of the module a method belongs to, when it is in the namespace.
     #
