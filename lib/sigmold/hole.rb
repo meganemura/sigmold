@@ -21,6 +21,9 @@ module Sigmold
   # is left, Steep names its type ("Cannot pass a value of type ::Tri as an
   # argument of type bot"). Steep does not type `case/in`, so use `case/when`.
   #
+  # A call that reaches it breaks `bot` on purpose, so a runtime check of the
+  # signature skips it.
+  # @rbs %a{rbs:test:skip}
   # @rbs value: bot
   # @rbs return: bot
   def self.absurd(value)

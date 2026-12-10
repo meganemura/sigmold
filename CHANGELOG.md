@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The signature of `Sigmold.absurd` carries `%a{rbs:test:skip}`. Every call that reaches it breaks its `bot` parameter by design, so RBS's runtime type check no longer reports one.
+
 ## [0.1.0]
 
 The first release.
