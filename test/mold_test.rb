@@ -59,6 +59,10 @@ class MoldTest < Minitest::Test
     gaps = Sigmold::Calls.gaps(seen, Sigmold::Signature.new([File.join(dir, "sig")]), "Tally")
 
     assert_predicate status, :success?
+    # snapshot recurses through read_at and calls value. Only calls
+    # originating in the test should contribute to coverage.
+    assert_includes seen, "Tally::Counter#snapshot"
+    refute_includes seen, "Tally::Counter#read_at"
     assert_equal [["Tally::Counter#peek", :outside_sig, "test/tally_test.rb:12"], ["Tally::Counter#reset", :untested],
                   ["Tally::Label#inspect", :untested], ["Tally::Label.build", :untested]],
                  gaps.map { [_1.id, _1.where, (_1.at if _1.where == :outside_sig)].compact }

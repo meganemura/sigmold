@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `calls` avoids copying the whole stack on each recursive call when the immediate caller is in the tests or the library.
 - The RBS for the signature reader declares its list of input directories as `Array[String]`.
 - `calls` skips helpers defined by the tests under the application's namespace and still records their calls into the library.
 - `calls` recognizes the same inherited public methods as `surface` and counts calls to overrides toward their declaring signatures.

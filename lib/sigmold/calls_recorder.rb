@@ -36,8 +36,14 @@ module Sigmold
         # library, such as minitest's assert_operator, belongs to the code
         # that called the library, so frames outside the tests and lib/ are
         # passed over.
-        where = (caller_locations(tp.event == :call ? 2 : 1) || []).find do |at|
-          (at.absolute_path || at.path).then { _1&.start_with?(from) || _1&.start_with?(lib) }
+        # A recursive call usually comes straight from lib/. Building the
+        # entire stack for each such call makes a deep draw quadratic.
+        offset = tp.event == :call ? 2 : 1
+        where = caller_locations(offset, 1)&.first
+        unless (where&.absolute_path || where&.path)&.start_with?(from, lib)
+          where = (caller_locations(offset + 1) || []).find do |at|
+            (at.absolute_path || at.path)&.start_with?(from, lib)
+          end
         end
         next unless where
 

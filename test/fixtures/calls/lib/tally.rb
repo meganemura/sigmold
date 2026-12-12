@@ -8,12 +8,13 @@ module Tally
     def <=>(other) = value <=> other.value
     def bump = @n += 1
     def value = @n
-    def snapshot = @n
+    def snapshot = read_at(120)
     def reset = @n = 0
 
     private
 
     def peek = @n
+    def read_at(depth) = depth.zero? ? value : read_at(depth - 1)
   end
 end
 
