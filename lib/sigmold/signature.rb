@@ -24,6 +24,7 @@ module Sigmold
 
     attr_reader :env #: untyped
     attr_reader :builder #: untyped
+    # @rbs @dirs: Array[String]
 
     # @rbs dirs: Array[String]
     # @rbs libraries: Array[String]
