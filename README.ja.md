@@ -45,7 +45,8 @@ sigmold では、まず RBS のシグネチャとテストで Ruby クラスの�
   継承した公開シグネチャに従ってオーバーライドしたメソッドをテストから呼ぶと、継承元の宣言をテストしたとみなします。
   同じ名前空間でテスト用に定義したヘルパーは対象から外し、ヘルパーから呼んだライブラリのメソッドを記録します。
   テストが失敗すると、宣言されたメソッドをすべて呼んでいても `calls` は終了コード 1 を返します。
-  `surface` と `calls` では、`sigmold surface Shop --library date --library pathname` のように、型宣言で使う RBS ライブラリごとに `--library NAME` を指定できます。
+  各型宣言ディレクトリの `manifest.yaml` で `dependencies` に指定した RBS ライブラリを自動で読み込みます。
+  `surface` と `calls` では、`sigmold surface Shop --library date --library pathname` のように、ほかに必要なライブラリを `--library NAME` で追加できます。
 - `sigmold pour FILE --sig SIG --agent CMD --into DIR --test CMD --const CLASS [--times N]` は、FILE を N 回(既定は 2 回)書き直させます。毎回、FILE を除き SIG を公開面だけにしたチェックアウトの写しを使います。CMD は指示を標準入力と `SIGMOLD_BRIEF` で受け取ります。エージェントは、自分のコードの非公開の部分を SIG の `private` 行のあとに書いてよく、それでコードが `strict` を通ります。公開の部分を変えた書き直しは数えません。テストが通った書き直しを、`gaps` と同じように比べます。元のコードと比べますが、FILE がまだ穴だけなら書き直し同士で比べます。
 - `sigmold gaps --const CLASS original=PATH rewrite=PATH...` は、どの版にも同じ乱数の呼び出しを流し、分かれた所をまとめます。呼び出しはシグネチャから作ります。まず `new`、次に public なインスタンスメソッドと特異メソッドを、引数の型から作った値で呼びます(モジュールは自分のメソッドだけ)。返ってきた名前空間のオブジェクトは、その読み出しメソッドが返す値で比べます。エラーはクラスで比べます。メッセージも比べるときは `--messages` を付けます。自由にする所はシグネチャに書くので、レビューする人は約束と並べて見られます。クラスの上に `%a{sigmold:free: new -> raises ArgumentError}`、メソッドに `%a{sigmold:free: returns}` と書きます。`--free FILE` にも、キーか所を 1 行ずつ書けます。`--explorer E.rb` を渡すと、作った呼び出しの代わりに自分の呼び出しを使います。
 - `sigmold review [BASE [HEAD]] [--sig DIR]... [--tests DIR]...` は、BASE(既定は `HEAD`)から HEAD(既定は作業中のファイル)までの間で、人がレビューするものを見せます。`sig/` の公開部分とテスト(既定は `test/` と `spec/`)の差分です。公開のシグネチャが名前を出す依存が増減したら、`+ Shop::Cart -> Shop::Coupon` のように出します。`lib/` の変わったファイルと、非公開部分だけが変わったシグネチャは、名前だけを出します。

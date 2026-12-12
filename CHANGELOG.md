@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Sigmold reads dependencies from each local signature directory's `manifest.yaml`. The `surface` and `calls` commands still accept extra libraries through `--library`.
+
 - A return value such as `[:yielded, 42]` is preserved in comparisons and generated assertions even when the method also yields to a block.
 - Steep and Scarp check Sigmold at hint level in CI. The generated signatures now include the explorer and comparison state.
 

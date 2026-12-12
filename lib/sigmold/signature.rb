@@ -30,10 +30,20 @@ module Sigmold
     # @rbs libraries: Array[String]
     def initialize(dirs, libraries: []) #: void
       require "rbs"
+      require "yaml"
       rbs = Object.const_get(:RBS) #: untyped
       loader = rbs::EnvironmentLoader.new
       libraries.each { loader.add(library: _1, version: nil) }
-      dirs.each { loader.add(path: Pathname(_1)) }
+      dirs.each do |dir|
+        loader.add(path: Pathname(dir))
+        # RBS follows a gem's manifest when loading by name. Local
+        # signature directories are loaded by path, even inside a gem.
+        manifest = File.join(dir, "manifest.yaml")
+        next unless File.file?(manifest)
+
+        dependencies = YAML.safe_load_file(manifest)&.fetch("dependencies", nil)
+        dependencies&.each { |dep| loader.add(library: dep.fetch("name"), version: nil) }
+      end
       @dirs = dirs
       @env = rbs::Environment.from_loader(loader).resolve_type_names
       @builder = rbs::DefinitionBuilder.new(env: @env)

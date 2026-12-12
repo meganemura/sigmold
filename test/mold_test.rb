@@ -52,6 +52,24 @@ class MoldTest < Minitest::Test
     end
   end
 
+  def test_signature_reads_each_manifest_alongside_explicit_libraries
+    require "sigmold/signature"
+    Dir.mktmpdir do |root|
+      dirs = %w[shop extra].map { |name| File.join(root, name) }
+      dirs.each { Dir.mkdir(_1) }
+      File.write(File.join(dirs.first, "manifest.yaml"), "dependencies:\n  - name: date\n")
+      File.write(File.join(dirs.last, "manifest.yaml"), "dependencies:\n  - name: pathname\n")
+      File.write(File.join(dirs.first, "shop.rbs"), <<~RBS)
+        class Shop
+          def export: (Date, Pathname, URI::Generic) -> void
+        end
+      RBS
+
+      signature = Sigmold::Signature.new(dirs, libraries: %w[uri])
+      assert_includes signature.surface("Shop").map(&:id), "Shop#export"
+    end
+  end
+
   def test_calls_names_a_call_past_the_signature_and_a_method_no_test_calls
     require "sigmold/calls"
     dir = File.join(FIXTURES, "calls")
