@@ -64,6 +64,39 @@ class MoldTest < Minitest::Test
                  gaps.map { [_1.id, _1.where, (_1.at if _1.where == :outside_sig)].compact }
   end
 
+  def test_calls_credits_an_override_to_its_inherited_public_signature
+    require "sigmold/calls"
+    signature = Sigmold::Signature.new([File.join(FIXTURES, "surface/sig")])
+    seen = %w[Shelf::Child#label Shelf::Child.size Shelf::Child#secret Shelf::Child#added
+              Shelf::Child#to_s Shelf::Unknown#label].to_h { [_1, "test/read.rb:3"] }
+    gaps = Sigmold::Calls.gaps(seen, signature, "Shelf")
+
+    assert_equal %w[Shelf::Child#added Shelf::Child#secret Shelf::Child#to_s Shelf::Unknown#label],
+                 gaps.select { _1.where == :outside_sig }.map(&:id)
+    refute_includes gaps.map(&:id), "Shelf::Parent#label"
+    refute_includes gaps.map(&:id), "Shelf::Parent.size"
+  end
+
+  def test_calls_tracks_an_extended_module_to_its_instance_side
+    require "sigmold/calls"
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "shop.rbs"), <<~RBS)
+        module Shop
+          module Price
+            def amount: () -> Integer
+            def self.amount: () -> Integer
+          end
+          class Item
+            extend Price
+          end
+        end
+      RBS
+      seen = { "Shop::Item.amount" => "test/shop.rb:1" }
+      gaps = Sigmold::Calls.gaps(seen, Sigmold::Signature.new([dir]), "Shop")
+      assert_equal [["Shop::Price.amount", :untested]], gaps.map { [_1.id, _1.where] }
+    end
+  end
+
   def test_the_explorer_from_the_signature_finds_what_a_rewrite_changed
     require "sigmold/explore"
     explorer = Sigmold::Explore.new(Sigmold::Signature.new([File.join(SHOP, "sig")]), "Shop::Cart", root: "Shop")

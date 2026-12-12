@@ -64,6 +64,11 @@ module Sigmold
     # : (String owner, Symbol method, singleton: bool) -> bool
     def inherited_public?: (String owner, Symbol method, singleton: bool) -> bool
 
+    # The declaration that covers this call. A module extended by a class
+    # declares its methods on the instance side of the module.
+    # : (String owner, Symbol method, singleton: bool) -> String?
+    def inherited_id: (String owner, Symbol method, singleton: bool) -> String?
+
     # The annotations written above a class or module, in every file
     # that opens it.
     #

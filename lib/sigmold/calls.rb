@@ -62,11 +62,22 @@ module Sigmold
     def self.gaps(seen, signature, namespace)
       entries = signature.surface(namespace)
       declared = entries.map(&:id)
-      outside = (seen.keys - declared).sort.map { Gap.new(id: _1, where: :outside_sig, at: seen[_1]) }
+      # The recorder knows the class that ran the code. An override may
+      # exercise a signature declared only by an ancestor.
+      covered = seen.dup
+      outside = (seen.keys - declared).sort.filter_map do |id|
+        owner, mark, method = id.partition(/[.#]/)
+        if (inherited = signature.inherited_id(owner, method.to_sym, singleton: mark == "."))
+          covered[inherited] = seen.fetch(id)
+          next
+        end
+
+        Gap.new(id:, where: :outside_sig, at: seen[id])
+      end
       # A `new` the signature does not declare is the one every class has:
       # nothing to pin. Ruby 3.5 and later also make it without an event a
       # recorder can see.
-      untested = entries.reject { seen.key?(_1.id) || _1.annotations.include?(ALLOW) || (_1.name == :new && !signature.own?(_1)) }
+      untested = entries.reject { covered.key?(_1.id) || _1.annotations.include?(ALLOW) || (_1.name == :new && !signature.own?(_1)) }
                         .map { Gap.new(id: _1.id, where: :untested, at: _1.location) }
       outside + untested.sort_by(&:id)
     end

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `calls` recognizes the same inherited public methods as `surface` and counts calls to overrides toward their declaring signatures.
 - Sigmold can look up nested type names with RBS 3.4, which ships with Ruby 3.3. The signatures declare their dependency on `pathname` for versions where it is outside core.
 - `calls` credits an alias under the name used by the test, for both instance and class methods.
 - `surface` recognizes an override covered by an inherited public signature in the project. It still reports a new method or a private method made public.

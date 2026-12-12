@@ -72,12 +72,25 @@ module Sigmold
     # the child so a private declaration between the two takes precedence.
     #: (String owner, Symbol method, singleton: bool) -> bool
     def inherited_public?(owner, method, singleton:)
+      !inherited_id(owner, method, singleton:).nil?
+    end
+
+    # The declaration that covers this call. A module extended by a class
+    # declares its methods on the instance side of the module.
+    #: (String owner, Symbol method, singleton: bool) -> String?
+    def inherited_id(owner, method, singleton:)
       name = type_name(owner)
+      return unless @env.class_decls.key?(name)
+
       definition = singleton ? @builder.build_singleton(name) : @builder.build_instance(name)
       entry = definition.methods[method]
-      return false unless entry&.public? && entry.defined_in != name
+      return unless entry&.public? && entry.defined_in != name
 
-      entry.defs.any? { own_file?(_1.type.location&.buffer&.name.to_s) }
+      source = entry.defs.find { own_file?(_1.type.location&.buffer&.name.to_s) }
+      return unless source
+
+      mark = singleton && source.member.kind != :instance ? "." : "#"
+      "#{entry.defined_in.to_s.delete_prefix("::")}#{mark}#{method}"
     end
 
     # The annotations written above a class or module, in every file
