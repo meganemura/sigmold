@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `calls` skips helpers defined by the tests under the application's namespace and still records their calls into the library.
 - `calls` recognizes the same inherited public methods as `surface` and counts calls to overrides toward their declaring signatures.
 - Sigmold can look up nested type names with RBS 3.4, which ships with Ruby 3.3. The signatures declare their dependency on `pathname` for versions where it is outside core.
 - `calls` credits an alias under the name used by the test, for both instance and class methods.

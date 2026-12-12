@@ -15,15 +15,21 @@ module Sigmold
     def self.start(namespace, from, out, lib)
       seen = {} #: Hash[String, String]
       owners = {} #: Hash[Module, String | false]
+      helpers = {} #: Hash[String, bool]
       trace = TracePoint.new(:call, :c_call) do |tp|
         mod = tp.defined_class or next
         # `X.new` runs Class#new, and an `initialize` of X's own only when it
         # has one; the class itself is the receiver.
-        made = tp.event == :c_call && tp.method_id == :new && mod == Class ? tp.self : nil
-        owner = if made.is_a?(Module) then owner_name(made, namespace)
+        made = tp.event == :c_call && tp.method_id == :new && mod == Class
+        owner = if made then owner_name(tp.self, namespace)
                 else owners.fetch(mod) { owners[mod] = owner_name(mod, namespace) }
                 end
         next unless owner
+
+        # A helper inside the namespace can itself be called from a test.
+        # Keep following its calls into lib/, including a reopened class.
+        helper = helpers.fetch(owner) { helpers[owner] = test_helper?(owner, from) }
+        next if helper && !(tp.event == :call && tp.path && File.expand_path(tp.path).start_with?(lib))
 
         # For a Ruby method the first frame is the method itself; a C
         # method has no frame of its own. A call that comes through a
@@ -33,21 +39,33 @@ module Sigmold
         where = (caller_locations(tp.event == :call ? 2 : 1) || []).find do |at|
           (at.absolute_path || at.path).then { _1&.start_with?(from) || _1&.start_with?(lib) }
         end
-        path = where&.absolute_path || where&.path
+        next unless where
+
+        path = where.absolute_path || where.path
         next unless path&.start_with?(from)
 
         singleton = made ? true : mod.singleton_class?
         # method_id names the original definition, even when the test
         # chose a different public name through an alias.
-        name = tp.callee_id
+        name = tp.callee_id || tp.method_id or next
         id = name == :initialize && !singleton ? "#{owner}.new" : "#{owner}#{singleton ? '.' : '#'}#{name}"
-        seen[id] ||= "#{path.delete_prefix(Dir.pwd + '/')}:#{where&.lineno}"
+        seen[id] ||= "#{path.delete_prefix(Dir.pwd + '/')}:#{where.lineno}"
       end
       trace.enable
       at_exit do
         trace.disable
         File.write(File.join(out, "#{Process.pid}.tsv"), seen.map { "#{_1}\t#{_2}\n" }.join)
       end
+    end
+
+    # A C call such as Class#new has no Ruby definition to locate.
+    #: (String owner, String from) -> bool
+    def self.test_helper?(owner, from)
+      path = Object.const_source_location(owner)&.first
+      path ? File.expand_path(path).start_with?(from) : false
+    rescue NameError
+      # A removed constant can still have live instances.
+      false
     end
 
     # The name of the module a method belongs to, when it is in the namespace.

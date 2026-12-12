@@ -22,3 +22,17 @@ class LabelTest < Minitest::Test
     assert_equal "label", Tally::Label.make.to_s
   end
 end
+
+# A test helper can live in the application's namespace without being
+# part of the application a signature describes.
+class Tally::Recorder
+  def record(counter)
+    counter.snapshot
+  end
+end
+
+class RecorderTest < Minitest::Test
+  def test_helper
+    assert_equal 0, Tally::Recorder.new.record(Tally::Counter.new)
+  end
+end

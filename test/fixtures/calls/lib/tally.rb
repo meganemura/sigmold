@@ -8,6 +8,7 @@ module Tally
     def <=>(other) = value <=> other.value
     def bump = @n += 1
     def value = @n
+    def snapshot = @n
     def reset = @n = 0
 
     private

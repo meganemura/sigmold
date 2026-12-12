@@ -43,6 +43,7 @@ sigmold では、まず RBS のシグネチャとテストで Ruby クラスの�
   新しい public メソッドや private から public に変更したメソッドには、引き続き public の宣言が必要です。
 - `sigmold calls NAMESPACE -- テストのコマンド` は、テストを走らせ、テストが呼んだのに `sig/` が public と言っていない NAMESPACE のメソッドと、どのテストも呼んでいない宣言済みのメソッドを出します。テストの要らないものには `%a{sigmold:untested}` を付けます。
   継承した公開シグネチャに従ってオーバーライドしたメソッドをテストから呼ぶと、継承元の宣言をテストしたとみなします。
+  同じ名前空間でテスト用に定義したヘルパーは対象から外し、ヘルパーから呼んだライブラリのメソッドを記録します。
   テストが失敗すると、宣言されたメソッドをすべて呼んでいても `calls` は終了コード 1 を返します。
   `surface` と `calls` では、`sigmold surface Shop --library date --library pathname` のように、型宣言で使う RBS ライブラリごとに `--library NAME` を指定できます。
 - `sigmold pour FILE --sig SIG --agent CMD --into DIR --test CMD --const CLASS [--times N]` は、FILE を N 回(既定は 2 回)書き直させます。毎回、FILE を除き SIG を公開面だけにしたチェックアウトの写しを使います。CMD は指示を標準入力と `SIGMOLD_BRIEF` で受け取ります。エージェントは、自分のコードの非公開の部分を SIG の `private` 行のあとに書いてよく、それでコードが `strict` を通ります。公開の部分を変えた書き直しは数えません。テストが通った書き直しを、`gaps` と同じように比べます。元のコードと比べますが、FILE がまだ穴だけなら書き直し同士で比べます。

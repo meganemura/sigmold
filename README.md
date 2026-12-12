@@ -33,6 +33,7 @@ Coding agents write all of it: `sig/`, the tests, and `lib/`. People review only
   A new public method or a private method made public still needs a public declaration.
 - `sigmold calls NAMESPACE -- TEST COMMAND` runs the tests and lists the methods of NAMESPACE they call that `sig/` does not declare public, and the declared methods no test calls. Mark one that needs no test `%a{sigmold:untested}`.
   When a test calls an override with an inherited public signature, the call counts toward that declaration.
+  Test helpers can share the namespace. The recorder skips the helpers themselves and records the library methods they call.
   If the tests fail, `calls` exits 1 even when they covered every declared method.
   For both `surface` and `calls`, add `--library NAME` for each RBS library your signatures use, as in `sigmold surface Shop --library date --library pathname`.
 - `sigmold pour FILE --sig SIG --agent CMD --into DIR --test CMD --const CLASS [--times N]` writes FILE again N times (2 by default), each in a copy of the checkout without FILE and with SIG cut to its public surface. CMD gets the brief on its standard input and in `SIGMOLD_BRIEF`. The agent may declare its private parts in SIG after a `private` line, so its code can pass `strict`; a rewrite that changes the public part does not count. The rewrites that pass the tests are compared as `gaps` does: with the original, or with each other when FILE is still all holes.

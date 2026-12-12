@@ -13,6 +13,10 @@ module Sigmold
     # @rbs (String namespace, String from, String out, String lib) -> void
     def self.start: (String namespace, String from, String out, String lib) -> void
 
+    # A C call such as Class#new has no Ruby definition to locate.
+    # : (String owner, String from) -> bool
+    def self.test_helper?: (String owner, String from) -> bool
+
     # The name of the module a method belongs to, when it is in the namespace.
     #
     # @rbs mod: Module

@@ -4,6 +4,7 @@ module Tally
     def <=>: (Counter other) -> Integer
     def bump: () -> Integer
     def value: () -> Integer
+    def snapshot: () -> Integer
     def reset: () -> Integer
     %a{sigmold:untested} def inspect: () -> String
   end
