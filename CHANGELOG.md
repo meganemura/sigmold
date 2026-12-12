@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `surface` and `calls` accept repeated `--library NAME` options to load RBS libraries alongside project signatures.
+
 - `surface` and `calls` no longer invoke a class or module’s own `.name` method when looking up its RBS declaration.
 
 - The signature of `Sigmold.absurd` carries `%a{rbs:test:skip}`. Every call that reaches it breaks its `bot` parameter by design, so RBS's runtime type check no longer reports one.

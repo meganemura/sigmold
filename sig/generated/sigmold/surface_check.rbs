@@ -25,8 +25,9 @@ module Sigmold
     # @rbs namespace: Module
     # @rbs sig: Array[String]
     # @rbs lib: String
+    # @rbs libraries: Array[String]
     # @rbs return: Array[Gap]
-    def self.gaps: (Module namespace, sig: Array[String], lib: String) -> Array[Gap]
+    def self.gaps: (Module namespace, sig: Array[String], lib: String, ?libraries: Array[String]) -> Array[Gap]
 
     # @rbs gaps: Array[Gap]
     # @rbs return: String

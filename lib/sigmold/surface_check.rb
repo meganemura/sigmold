@@ -20,9 +20,10 @@ module Sigmold
     # @rbs namespace: Module
     # @rbs sig: Array[String]
     # @rbs lib: String
+    # @rbs libraries: Array[String]
     # @rbs return: Array[Gap]
-    def self.gaps(namespace, sig:, lib:)
-      signature = Signature.new(sig)
+    def self.gaps(namespace, sig:, lib:, libraries: [])
+      signature = Signature.new(sig, libraries:)
       declared = signature.surface(NAME_OF.bind_call(namespace).to_s).group_by(&:owner)
       lib = File.expand_path(lib)
       modules(namespace).flat_map do |mod|

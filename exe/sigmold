@@ -9,10 +9,10 @@
 # sigmold strict  [DIR]
 #   Lists what lets code past its types: Steep diagnostics at any level,
 #   untyped type comments, steep:ignore, and untyped in public signatures.
-# sigmold surface NAMESPACE [--require FEATURE]... [--sig DIR]...
+# sigmold surface NAMESPACE [--require FEATURE]... [--sig DIR]... [--library NAME]...
 #   Lists public methods that lib/ has and sig/ does not declare, and
 #   methods sig/ declares public that lib/ keeps private.
-# sigmold calls   NAMESPACE [--sig DIR]... [--from DIR] -- TEST COMMAND
+# sigmold calls   NAMESPACE [--sig DIR]... [--library NAME]... [--from DIR] -- TEST COMMAND
 #   Runs the tests and lists methods they call that sig/ does not declare
 #   public, and methods sig/ declares that no test calls.
 # sigmold review  [BASE [HEAD]] [--sig DIR]... [--tests DIR]...
@@ -43,6 +43,9 @@ command = ARGV.shift
 options = { runs: 2000, seed: 1, times: 2, from: "test" }
 parser = OptionParser.new do |o|
   o.on("--sig PATH") { options[:sig] = _1; (options[:sigs] ||= []) << _1 }
+  if %w[surface calls].include?(command)
+    o.on("--library NAME") { (options[:libraries] ||= []) << _1 }
+  end
   o.on("--require FEATURE") { (options[:requires] ||= []) << _1 }
   o.on("--into DIR") { options[:into] = _1 }
   o.on("--explorer PATH") { options[:explorer] = _1 }
@@ -114,7 +117,7 @@ when "surface"
   namespace = rest.fetch(0) { abort "sigmold surface: name the namespace, such as Shop" }
   $LOAD_PATH.unshift(File.expand_path("lib"))
   (options[:requires] || [namespace.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase]).each { require _1 }
-  found = Sigmold::SurfaceCheck.gaps(Object.const_get(namespace), sig: options[:sigs] || ["sig"], lib: "lib")
+  found = Sigmold::SurfaceCheck.gaps(Object.const_get(namespace), sig: options[:sigs] || ["sig"], lib: "lib", libraries: options.fetch(:libraries, []))
   print Sigmold::SurfaceCheck.report(found)
   exit(found.empty? ? 0 : 1)
 when "calls"
@@ -123,7 +126,7 @@ when "calls"
   abort "sigmold calls: give the test command after --" if rest.empty?
   seen, status = Sigmold::Calls.record(namespace, rest, from: options[:from])
   abort "sigmold calls: the tests called nothing in #{namespace} (exit #{status.exitstatus})" if seen.empty?
-  found = Sigmold::Calls.gaps(seen, Sigmold::Signature.new(options[:sigs] || ["sig"]), namespace)
+  found = Sigmold::Calls.gaps(seen, Sigmold::Signature.new(options[:sigs] || ["sig"], libraries: options.fetch(:libraries, [])), namespace)
   print Sigmold::Calls.report(found)
   exit(found.empty? ? 0 : 1)
 when "review"

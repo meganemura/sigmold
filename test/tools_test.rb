@@ -6,6 +6,27 @@ require "sigmold"
 class ToolsTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
 
+  def test_surface_and_calls_load_each_named_rbs_library
+    require "open3"
+    require "tmpdir"
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        %w[lib sig test].each { Dir.mkdir(_1) }
+        File.write("lib/catalog.rb", "module Catalog\n  def self.files(days) = []\nend\n")
+        File.write("sig/catalog.rbs", "module Catalog\n  def self.files: (Array[Date]) -> Array[Pathname]\nend\n")
+        File.write("test/read.rb", "require 'catalog'\nCatalog.files([])\n")
+        cli = File.join(ROOT, "exe/sigmold")
+        args = %w[Catalog --library date --library pathname]
+        output, status = Open3.capture2e(RbConfig.ruby, cli, "surface", *args)
+        assert status.success?, output
+        assert_includes output, "surface: sig/ shows every public method"
+        output, status = Open3.capture2e(RbConfig.ruby, cli, "calls", *args, "--", RbConfig.ruby, "-Ilib", "test/read.rb")
+        assert status.success?, output
+        assert_includes output, "calls: the tests call the signature and all of it"
+      end
+    end
+  end
+
   def test_holes_name_the_wanted_type_and_the_variables_in_scope
     require "sigmold/holes"
     found = Sigmold::Holes.find(File.join(ROOT, "test/fixtures/holes"))

@@ -37,7 +37,8 @@ module Sigmold
     attr_reader builder: untyped
 
     # @rbs dirs: Array[String]
-    def initialize: (Array[String] dirs) -> void
+    # @rbs libraries: Array[String]
+    def initialize: (Array[String] dirs, ?libraries: Array[String]) -> void
 
     # The modules and classes the signatures declare under +namespace+,
     # the namespace included, as names without the leading `::`.

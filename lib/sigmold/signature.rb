@@ -26,10 +26,12 @@ module Sigmold
     attr_reader :builder #: untyped
 
     # @rbs dirs: Array[String]
-    def initialize(dirs) #: void
+    # @rbs libraries: Array[String]
+    def initialize(dirs, libraries: []) #: void
       require "rbs"
       rbs = Object.const_get(:RBS) #: untyped
       loader = rbs::EnvironmentLoader.new
+      libraries.each { loader.add(library: _1, version: nil) }
       dirs.each { loader.add(path: Pathname(_1)) }
       @dirs = dirs
       @env = rbs::Environment.from_loader(loader).resolve_type_names
