@@ -8,6 +8,10 @@ module Sigmold
   # Ruby file's typing. It drives Steep's type check service, which is not a
   # public API, so this file is the one place that touches it.
   class Typecheck
+    # @rbs @files: Array[Pathname]
+    # @rbs @sources: Array[Checked]?
+    # @rbs @steep: untyped
+
     # One Ruby file Steep checked: its typing, and every diagnostic at every
     # level. A Steepfile may hide a diagnostic as a hint; sigmold still sees it.
     Checked = Data.define(

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- A return value such as `[:yielded, 42]` is preserved in comparisons and generated assertions even when the method also yields to a block.
+- Steep and Scarp check Sigmold at hint level in CI. The generated signatures now include the explorer and comparison state.
+
 - `calls` avoids copying the whole stack on each recursive call when the immediate caller is in the tests or the library.
 - The RBS for the signature reader declares its list of input directories as `Array[String]`.
 - `calls` skips helpers defined by the tests under the application's namespace and still records their calls into the library.

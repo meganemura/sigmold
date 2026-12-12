@@ -4,6 +4,8 @@ module Sigmold
   # One implementation of the class, loaded under a module of its own so
   # several versions of the same file live in one process.
   class Impl
+    @space: String
+
     attr_reader label: String
 
     attr_reader klass: untyped
@@ -43,6 +45,12 @@ module Sigmold
 
   # Runs an explorer against implementations and collects the differences.
   class Comparison
+    @impls: Array[Impl]
+
+    @explorer: untyped
+
+    @free: Array[String]
+
     # @rbs explorer: untyped
     # @rbs impls: Array[Impl]
     # @rbs free: Array[String]
@@ -105,6 +113,13 @@ module Sigmold
   # @rbs also: Array[String] -- runs the same split stops, already worded
   # @rbs return: Array[String]
   def self.question: (Array[String] calls, Hash[String, untyped] seen, String key, Array[Impl] impls, ?also: Array[String]) -> Array[String]
+
+  # The result itself can be an array starting with :yielded. Only
+  # a separate entry following the result records calls to the block.
+  #
+  # @rbs rest: Array[untyped]
+  # @rbs return: Array[untyped]?
+  private def self.extract_yields: (Array[untyped] rest) -> Array[untyped]?
 
   # @rbs call: String -- the last line as describe wrote it
   # @rbs expr: String -- that line without an assignment

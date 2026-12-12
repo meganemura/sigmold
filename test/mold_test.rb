@@ -101,6 +101,27 @@ class MoldTest < Minitest::Test
     end
   end
 
+  class TaggedReturn
+    def result
+      yield 1 if block_given?
+      [:yielded, 42]
+    end
+  end
+
+  def test_an_array_returning_the_yield_tag_is_still_the_result
+    require "sigmold/explore"
+    explorer = Sigmold::Explore.new(Sigmold::Signature.new([File.join(SHOP, "sig")]), "Shop::Cart", root: "Shop")
+    seen = explorer.run(TaggedReturn, [[:new, [], {}], [:result, [], {}], [:result, [], {}, [1, nil]]])
+
+    assert_equal "=> [:yielded, 42]", Sigmold.outcome(seen.take(2))
+    assert_equal "assert_equal([:yielded, 42], c.result)", Sigmold.assertion("c.result", "c.result", seen.take(2))
+    assert_equal "=> [:yielded, 42], the block saw [[1]]", Sigmold.outcome(seen)
+    assert_equal "assert_equal([:yielded, 42], c.result { nil })  # the block saw [[1]]",
+                 Sigmold.assertion("c.result { nil }", "c.result { nil }", seen)
+    assert_equal "result -> returns", explorer.label(seen[1])
+    assert_equal "result -> returns", explorer.label(seen[2])
+  end
+
   def test_the_explorer_from_the_signature_finds_what_a_rewrite_changed
     require "sigmold/explore"
     explorer = Sigmold::Explore.new(Sigmold::Signature.new([File.join(SHOP, "sig")]), "Shop::Cart", root: "Shop")

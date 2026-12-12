@@ -23,6 +23,8 @@ module Sigmold
   # One implementation of the class, loaded under a module of its own so
   # several versions of the same file live in one process.
   class Impl
+    # @rbs @space: String
+
     attr_reader :label #: String
     attr_reader :klass #: untyped
 
@@ -67,6 +69,10 @@ module Sigmold
 
   # Runs an explorer against implementations and collects the differences.
   class Comparison
+    # @rbs @impls: Array[Impl]
+    # @rbs @explorer: untyped
+    # @rbs @free: Array[String]
+
     # @rbs explorer: untyped
     # @rbs impls: Array[Impl]
     # @rbs free: Array[String]
@@ -151,7 +157,7 @@ module Sigmold
           ops = diff.ops.dup.tap { _1.delete_at(i) }
           again = differ(ops)
           again if again && again.key == diff.key
-        end.first
+        end.first #: Difference?
         return diff unless smaller
 
         diff = smaller
@@ -228,6 +234,24 @@ module Sigmold
     ]
   end
 
+  class << self
+    private
+
+    # The result itself can be an array starting with :yielded. Only
+    # a separate entry following the result records calls to the block.
+    #
+    # @rbs rest: Array[untyped]
+    # @rbs return: Array[untyped]?
+    def extract_yields(rest)
+      last = rest.last
+      return unless rest.size > 1 && last.is_a?(Array) && last[0] == :yielded
+
+      rest.pop
+      last[1]
+    end
+  end
+
+
   # @rbs call: String -- the last line as describe wrote it
   # @rbs expr: String -- that line without an assignment
   # @rbs seen: untyped
@@ -237,8 +261,7 @@ module Sigmold
     return "# #{call} => #{seen.inspect}" unless step.is_a?(Array)
 
     _, kind, *rest = step
-    last = rest.last
-    saw = last.is_a?(Array) && last[0] == :yielded ? rest.pop && last[1] : nil
+    saw = extract_yields(rest) #: Array[untyped]?
     note = saw ? "  # the block saw #{saw.inspect}" : ""
     return "assert_raises(#{rest.first}) { #{expr} }#{note}" unless kind == :ok
 
@@ -274,8 +297,7 @@ module Sigmold
     return seen.inspect unless step.is_a?(Array)
 
     _, kind, *rest = step
-    last = rest.last
-    saw = last.is_a?(Array) && last[0] == :yielded ? rest.pop && last[1] : nil
+    saw = extract_yields(rest) #: Array[untyped]?
     text = if kind != :ok then "raises #{rest.join(': ')}"
            else { made: "makes the object", void: "returns, and the signature says the value is not used", self: "returns itself" }
                 .fetch(rest.first) { "=> #{rest.first.inspect}" }

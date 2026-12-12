@@ -11,6 +11,26 @@ module Sigmold
   # replays on every implementation the same way. A method whose parameter
   # type it cannot draw is left out and named in +skipped+.
   class Explore
+    @readers: Hash[String, Array[Symbol]]
+
+    @void: Array[Symbol | String]
+
+    @methods: Array[Signature::Entry]
+
+    @new: Signature::Entry?
+
+    @made: bool
+
+    @length: Range[Integer]
+
+    @root: String
+
+    @const: String
+
+    @signature: Signature
+
+    @messages: bool
+
     # Text is drawn from pieces, so spaces, runs of spaces, newlines, long
     # words, and the empty string all come up.
     PIECES: untyped

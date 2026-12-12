@@ -43,7 +43,7 @@ jobs:
           bundler-cache: true
       - run: bundle exec rbs-inline --output=sig/generated lib
       - run: git add --intent-to-add sig && git diff --exit-code sig
-      - run: bundle exec steep check
+      - run: bundle exec steep check --severity-level=hint
       # A file Steep cannot type check at all gets no diagnostic, so `steep
       # check` passes (soutaro/steep#2356). `steep stats` marks it as error.
       - name: Check that Steep type checked every file
@@ -73,4 +73,4 @@ jobs:
           SCARP_RBS_DIR="$(bundle info rbs --path)"
           SCARP_GEM_PATH="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
           export SCARP_RBS_DIR SCARP_GEM_PATH
-          scarp check
+          scarp check --severity-level=hint

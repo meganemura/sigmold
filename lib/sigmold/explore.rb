@@ -14,6 +14,17 @@ module Sigmold
   # replays on every implementation the same way. A method whose parameter
   # type it cannot draw is left out and named in +skipped+.
   class Explore
+    # @rbs @messages: bool
+    # @rbs @signature: Signature
+    # @rbs @const: String
+    # @rbs @root: String
+    # @rbs @length: Range[Integer]
+    # @rbs @made: bool
+    # @rbs @new: Signature::Entry?
+    # @rbs @methods: Array[Signature::Entry]
+    # @rbs @void: Array[Symbol | String]
+    # @rbs @readers: Hash[String, Array[Symbol]]
+
     # Text is drawn from pieces, so spaces, runs of spaces, newlines, long
     # words, and the empty string all come up.
     PIECES = ["a", "bc", "tea", "words", " ", "  ", "\n", "-", "1"].freeze
@@ -65,7 +76,8 @@ module Sigmold
     # @rbs random: Random
     # @rbs return: Array[untyped]
     def plan(random)
-      made = @new && @new.types.select { drawable?(_1) }.sample(random:)
+      constructor = @new
+      made = constructor && constructor.types.select { drawable?(_1) }.sample(random:)
       nothing = [[], {}, nil] #: [Array[untyped], Hash[String, untyped], untyped]
       first = @made ? [[:new, *(made ? arguments(made, random) : nothing)]] : [] #: Array[untyped]
       calls = Array.new(random.rand(@length)) do
@@ -109,17 +121,20 @@ module Sigmold
             if (inner = block[2])
               yielded << [:inside, inner[0], *attempt(subject) do
                 extra = value_of.(inner[2]).transform_keys(&:to_sym) #: Hash[Symbol, untyped]
-                result = (inner[0].is_a?(String) ? klass : subject).public_send(inner[0].to_sym, *value_of.(inner[1]), **extra)
+                receiver = inner[0].is_a?(String) ? klass : subject #: Object
+                result = receiver.public_send(inner[0].to_sym, *value_of.(inner[1]), **extra)
                 @void.include?(inner[0]) ? :void : result
               end]
             end
             value_of.(block[1])
           end
           if name == :new
-            subject = klass.new(*values, **options, &proc)
+            constructor = klass #: Class
+            subject = constructor.new(*values, **options, &proc)
             :made
           else
-            result = (name.is_a?(String) ? klass : subject).public_send(name.to_sym, *values, **options, &proc)
+            receiver = name.is_a?(String) ? klass : subject #: Object
+            result = receiver.public_send(name.to_sym, *values, **options, &proc)
             @void.include?(name) ? :void : result
           end
         end
@@ -153,7 +168,7 @@ module Sigmold
              else "#{step[0]} -> raises #{step[2]}"
              end
       # A call the block makes back into the object is its own question.
-      yielded = step.find { _1.is_a?(Array) && _1[0] == :yielded }
+      yielded = step.last if step.size > 3 && step.last.is_a?(Array) && step.last[0] == :yielded
       inside = yielded && yielded[1].find { _1.is_a?(Array) && _1[0] == :inside }
       inside ? "#{text}, its block calls #{inside[1]}" : text
     end
@@ -392,7 +407,8 @@ module Sigmold
       elsif node.is_a?(Array) && node[0] == :build
         _, name, args, keywords = node
         options = again.(keywords).transform_keys(&:to_sym) #: Hash[Symbol, untyped]
-        resolve.(name).new(*again.(args), **options)
+        constructor = resolve.(name) #: Class
+        constructor.new(*again.(args), **options)
       elsif node.is_a?(Array)
         node.map(&again)
       elsif node.is_a?(Hash)

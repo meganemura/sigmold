@@ -38,6 +38,7 @@ module Sigmold
     # @rbs return: Array[Array[String]]
     def self.cycles(edges)
       found = [] #: Array[Array[String]]
+      # @type var walk: ^(Array[String]) -> void
       walk = lambda do |path|
         edges.fetch(path.last, []).each do |nxt|
           if nxt == path.first then found << path
