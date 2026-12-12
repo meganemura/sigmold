@@ -69,11 +69,12 @@ module Sigmold
       return [false, "#{FILE} names no test command, so nothing shows the tests stay on sig/\n"] unless test
 
       seen, status = Calls.record(namespace, ["sh", "-c", test], out: File::NULL)
-      note = status.success? ? "" : "the tests failed (exit #{status.exitstatus})\n"
+      passed = status.exitstatus == 0
+      note = passed ? "" : "the tests failed (#{Calls.termination(status)})\n"
       return [false, "#{note}the tests called nothing in #{namespace}\n"] if seen.empty?
 
       found = Calls.gaps(seen, Signature.new(sig), namespace)
-      [found.empty? && status.success?, note + Calls.report(found)]
+      [found.empty? && passed, note + Calls.report(found)]
     end
   end
 end

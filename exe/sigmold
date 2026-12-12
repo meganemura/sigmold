@@ -125,10 +125,11 @@ when "calls"
   namespace = rest.shift or abort "sigmold calls: name the namespace, such as Shop"
   abort "sigmold calls: give the test command after --" if rest.empty?
   seen, status = Sigmold::Calls.record(namespace, rest, from: options[:from])
-  abort "sigmold calls: the tests called nothing in #{namespace} (exit #{status.exitstatus})" if seen.empty?
+  abort "sigmold calls: the tests called nothing in #{namespace} (#{Sigmold::Calls.termination(status)})" if seen.empty?
+  warn "sigmold calls: the tests failed (#{Sigmold::Calls.termination(status)})" unless status.success?
   found = Sigmold::Calls.gaps(seen, Sigmold::Signature.new(options[:sigs] || ["sig"], libraries: options.fetch(:libraries, [])), namespace)
   print Sigmold::Calls.report(found)
-  exit(found.empty? ? 0 : 1)
+  exit(found.empty? && status.success? ? 0 : 1)
 when "review"
   require "sigmold/review"
   print Sigmold::Review.report(base: rest.fetch(0, "HEAD"), head: rest[1], sig: options[:sigs] || ["sig"],

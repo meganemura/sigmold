@@ -33,12 +33,25 @@ module Sigmold
           "RUBYOPT" => [ENV["RUBYOPT"], "-r#{recorder}"].compact.join(" ")
         }
         out ? system(env, *command, out:, err: out) : system(env, *command)
-        status = $? #: Process::Status
+        status = $? or raise "no status for the test process"
         seen = {} #: Hash[String, String]
         Dir.glob(File.join(dir, "*.tsv")).each do |file|
           File.readlines(file, chomp: true).each { |line| id, at = line.split("\t", 2); seen[id.to_s] ||= at.to_s }
         end
         [seen, status]
+      end
+    end
+
+    # A process killed by a signal has no exit code.
+    # @rbs status: Process::Status
+    # @rbs return: String
+    def self.termination(status)
+      if (code = status.exitstatus)
+        "exit #{code}"
+      elsif (signal = status.termsig)
+        "signal #{signal}"
+      else
+        "unknown status"
       end
     end
 

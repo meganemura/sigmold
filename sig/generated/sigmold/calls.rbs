@@ -31,6 +31,11 @@ module Sigmold
     # @rbs (String namespace, Array[String] command, ?from: String, ?out: (String | IO)?) -> [Hash[String, String], Process::Status]
     def self.record: (String namespace, Array[String] command, ?from: String, ?out: (String | IO)?) -> [ Hash[String, String], Process::Status ]
 
+    # A process killed by a signal has no exit code.
+    # @rbs status: Process::Status
+    # @rbs return: String
+    def self.termination: (Process::Status status) -> String
+
     # @rbs seen: Hash[String, String]
     # @rbs signature: Signature
     # @rbs namespace: String

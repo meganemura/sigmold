@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `calls` exits 1 when the test command fails even if it covered every declared method. Both `calls` and `check` report the signal number when a signal ends the command.
+
 - `surface` and `calls` accept repeated `--library NAME` options to load RBS libraries alongside project signatures.
 
 - `surface` and `calls` no longer invoke a class or module’s own `.name` method when looking up its RBS declaration.

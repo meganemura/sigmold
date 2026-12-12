@@ -23,8 +23,26 @@ class ToolsTest < Minitest::Test
         output, status = Open3.capture2e(RbConfig.ruby, cli, "calls", *args, "--", RbConfig.ruby, "-Ilib", "test/read.rb")
         assert status.success?, output
         assert_includes output, "calls: the tests call the signature and all of it"
+
+        File.open("test/read.rb", "a") { _1.puts "exit 7" }
+        output, status = Open3.capture2e(RbConfig.ruby, cli, "calls", *args, "--", RbConfig.ruby, "-Ilib", "test/read.rb")
+        assert_equal 1, status.exitstatus, output
+        assert_includes output, "the tests failed (exit 7)"
+        assert_includes output, "calls: the tests call the signature and all of it"
       end
     end
+  end
+
+  def test_calls_reports_the_signal_when_the_test_process_dies
+    require "open3"
+    require "sigmold/check"
+    cli = File.join(ROOT, "exe/sigmold")
+    output, status = Open3.capture2e(RbConfig.ruby, cli, "calls", "Shop", "--", RbConfig.ruby, "-e", 'Process.kill("KILL", Process.pid)')
+    assert_equal 1, status.exitstatus
+    assert_includes output, "the tests called nothing in Shop (signal #{Signal.list.fetch('KILL')})"
+    ok, report = Sigmold::Check.calls("Shop", "kill -KILL $$", ["sig"])
+    refute ok
+    assert_includes report, "the tests failed (signal #{Signal.list.fetch('KILL')})"
   end
 
   def test_holes_name_the_wanted_type_and_the_variables_in_scope
