@@ -62,7 +62,8 @@ class ToolsTest < Minitest::Test
     load File.join(dir, "lib/shelf.rb")
     gaps = Sigmold::SurfaceCheck.gaps(Shelf, sig: [File.join(dir, "sig")], lib: File.join(dir, "lib"))
 
-    assert_equal [["Shelf.extra", :only_in_lib], ["Shelf.helper", :only_in_sig]], gaps.map { [_1.method, _1.where] }.sort
+    assert_equal [["Shelf.extra", :only_in_lib], ["Shelf.helper", :only_in_sig], ["Shelf::Label.print", :only_in_lib]],
+                 gaps.map { [_1.method, _1.where] }.sort
   end
 
   def test_review_shows_the_public_signature_and_the_tests_and_only_names_the_rest

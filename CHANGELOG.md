@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `surface` finds nested classes and modules even when the namespace defines its own `.constants` or `.const_get`.
+
 - `calls` exits 1 when the test command fails even if it covered every declared method. Both `calls` and `check` report the signal number when a signal ends the command.
 
 - `surface` and `calls` accept repeated `--library NAME` options to load RBS libraries alongside project signatures.

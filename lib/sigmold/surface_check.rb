@@ -9,8 +9,10 @@ module Sigmold
   # point and only those. A method counts on the Ruby side only when its
   # source is under +lib+, which leaves out what Struct and Data define.
   module SurfaceCheck
-    # A module may define its own .name with required arguments.
+    # A module can use these names for its own application methods.
     NAME_OF = Module.instance_method(:name) #: UnboundMethod
+    CONSTANTS_OF = Module.instance_method(:constants) #: UnboundMethod
+    CONSTANT_GET = Module.instance_method(:const_get) #: UnboundMethod
 
     Gap = Data.define(
       :method, #: String
@@ -56,7 +58,8 @@ module Sigmold
       return [] if seen.include?(mod)
 
       seen << mod
-      inner = mod.constants(false).filter_map { mod.const_get(_1) rescue nil }.grep(Module) #: Array[Module]
+      names = CONSTANTS_OF.bind_call(mod, false) #: Array[Symbol]
+      inner = names.filter_map { CONSTANT_GET.bind_call(mod, _1, false) rescue nil }.grep(Module) #: Array[Module]
       prefix = "#{NAME_OF.bind_call(mod)}::"
       [mod, *inner.select { NAME_OF.bind_call(_1)&.start_with?(prefix) }.flat_map { modules(_1, seen) }]
     end

@@ -6,8 +6,12 @@ module Sigmold
   # point and only those. A method counts on the Ruby side only when its
   # source is under +lib+, which leaves out what Struct and Data define.
   module SurfaceCheck
-    # A module may define its own .name with required arguments.
+    # A module can use these names for its own application methods.
     NAME_OF: UnboundMethod
+
+    CONSTANTS_OF: UnboundMethod
+
+    CONSTANT_GET: UnboundMethod
 
     class Gap < Data
       attr_reader method(): String

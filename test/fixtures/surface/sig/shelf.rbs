@@ -1,4 +1,6 @@
 module Shelf
+  def self.constants: (Item item) -> Array[String]
+  def self.const_get: (Item item) -> String
   def self.count: () -> Integer
   def self.helper: () -> Integer
 
