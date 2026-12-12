@@ -37,7 +37,10 @@ sigmold では、まず RBS のシグネチャとテストで Ruby クラスの�
 
 - `sigmold holes [DIR]` は、穴ごとに Steep が求める型と、そこで使えるローカル変数を出します。
 - `sigmold strict [DIR]` は、どのレベルの Steep の診断も、型コメントの `untyped`、`steep:ignore`、public なシグネチャの `untyped` も出します。Steepfile の既定では `case/in`(UnsupportedSyntax)はヒントとしか出ず、その中身を Steep は検査しません。シグネチャの `untyped` がわざとなら、`%a{sigmold:untyped}` を付けます。
-- `sigmold surface NAMESPACE` は、`lib/` では public なのに `sig/` にないメソッドと、`sig/` では public なのに `lib/` では private なメソッドを出します。rbs-inline は `private_class_method :name` を読まないので、後者は起こります。
+- `sigmold surface NAMESPACE` は、`lib/` の public メソッドのうち `sig/` に宣言がないものと、`sig/` で public と宣言されていても `lib/` では private または protected になっているメソッドを報告します。
+  たとえば、rbs-inline は `private_class_method :name` を読み取らないため、宣言と実装の公開範囲がずれることがあります。
+  未リリース版では、メソッドをオーバーライドする際、プロジェクト内で定義された public のシグネチャを継承していれば、再宣言は不要です。
+  新しい public メソッドや private から public に変更したメソッドには、引き続き public の宣言が必要です。
 - `sigmold calls NAMESPACE -- テストのコマンド` は、テストを走らせ、テストが呼んだのに `sig/` が public と言っていない NAMESPACE のメソッドと、どのテストも呼んでいない宣言済みのメソッドを出します。テストの要らないものには `%a{sigmold:untested}` を付けます。
   テストが失敗すると、宣言されたメソッドをすべて呼んでいても `calls` は終了コード 1 を返します。
   `surface` と `calls` では、`sigmold surface Shop --library date --library pathname` のように、型宣言で使う RBS ライブラリごとに `--library NAME` を指定できます。

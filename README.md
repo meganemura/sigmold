@@ -27,7 +27,10 @@ Coding agents write all of it: `sig/`, the tests, and `lib/`. People review only
 
 - `sigmold holes [DIR]` lists each hole with the type Steep wants there and the local variables in scope.
 - `sigmold strict [DIR]` lists every Steep diagnostic at any level, `untyped` in type comments, `steep:ignore`, and `untyped` in public signatures. A Steepfile's defaults show `case/in` (UnsupportedSyntax) only as a hint, and Steep does not check its body. When `untyped` in a signature is meant, mark it `%a{sigmold:untyped}`.
-- `sigmold surface NAMESPACE` lists public methods that `lib/` has and `sig/` does not declare, and methods that `sig/` declares public while `lib/` keeps them private. rbs-inline does not read `private_class_method :name`, so this happens.
+- `sigmold surface NAMESPACE` reports public methods in `lib/` missing from `sig/` and methods declared public in `sig/` that are private or protected in `lib/`.
+  For example, rbs-inline does not read `private_class_method :name`.
+  In the unreleased version, an override can use a public signature inherited from the project.
+  A new public method or a private method made public still needs a public declaration.
 - `sigmold calls NAMESPACE -- TEST COMMAND` runs the tests and lists the methods of NAMESPACE they call that `sig/` does not declare public, and the declared methods no test calls. Mark one that needs no test `%a{sigmold:untested}`.
   If the tests fail, `calls` exits 1 even when they covered every declared method.
   For both `surface` and `calls`, add `--library NAME` for each RBS library your signatures use, as in `sigmold surface Shop --library date --library pathname`.
