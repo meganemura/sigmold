@@ -132,4 +132,6 @@ Ruby 3.3 or later. `holes`, `strict`, and `check` read Steep's type check servic
 
 MIT
 
+---
+
 [Japanese](README.ja.md)
