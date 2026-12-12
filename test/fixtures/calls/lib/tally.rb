@@ -18,6 +18,7 @@ end
 
 module Tally
   class Plain
+    def self.name(id) = id.to_s
     def go = 1
   end
 end

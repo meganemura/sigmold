@@ -7,6 +7,9 @@
 # changes no load order in the process it watches.
 module Sigmold
   module CallsRecorder
+    # A module may define its own .name with required arguments.
+    NAME_OF = Module.instance_method(:name) #: UnboundMethod
+
     # rbs-inline drops the type of `# @rbs out:`, so the method type is whole.
     # @rbs (String namespace, String from, String out, String lib) -> void
     def self.start(namespace, from, out, lib)
@@ -51,7 +54,7 @@ module Sigmold
     # @rbs return: String | false
     def self.owner_name(mod, namespace)
       mod = mod.attached_object if mod.is_a?(Class) && mod.singleton_class?
-      name = mod.is_a?(Module) ? mod.name.to_s : ""
+      name = mod.is_a?(Module) ? NAME_OF.bind_call(mod).to_s : ""
       name == namespace || name.start_with?("#{namespace}::") ? name : false
     end
   end

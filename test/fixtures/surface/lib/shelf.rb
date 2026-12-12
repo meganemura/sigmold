@@ -7,5 +7,9 @@ module Shelf
 
   def self.extra = 3
 
+  module Label
+    def self.name(item) = item.name
+  end
+
   Item = Data.define(:name)
 end

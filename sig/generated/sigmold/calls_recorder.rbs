@@ -6,6 +6,9 @@
 # changes no load order in the process it watches.
 module Sigmold
   module CallsRecorder
+    # A module may define its own .name with required arguments.
+    NAME_OF: UnboundMethod
+
     # rbs-inline drops the type of `# @rbs out:`, so the method type is whole.
     # @rbs (String namespace, String from, String out, String lib) -> void
     def self.start: (String namespace, String from, String out, String lib) -> void

@@ -9,6 +9,9 @@ module Sigmold
   # point and only those. A method counts on the Ruby side only when its
   # source is under +lib+, which leaves out what Struct and Data define.
   module SurfaceCheck
+    # A module may define its own .name with required arguments.
+    NAME_OF = Module.instance_method(:name) #: UnboundMethod
+
     Gap = Data.define(
       :method, #: String
       :where   #: :only_in_lib | :only_in_sig
@@ -20,10 +23,10 @@ module Sigmold
     # @rbs return: Array[Gap]
     def self.gaps(namespace, sig:, lib:)
       signature = Signature.new(sig)
-      declared = signature.surface(namespace.name.to_s).group_by(&:owner)
+      declared = signature.surface(NAME_OF.bind_call(namespace).to_s).group_by(&:owner)
       lib = File.expand_path(lib)
       modules(namespace).flat_map do |mod|
-        owner = mod.name.to_s
+        owner = NAME_OF.bind_call(mod).to_s
         next [Gap.new(method: owner, where: :only_in_lib)] unless signature.declared?(owner)
 
         mine = declared.fetch(owner, [])
@@ -53,7 +56,8 @@ module Sigmold
 
       seen << mod
       inner = mod.constants(false).filter_map { mod.const_get(_1) rescue nil }.grep(Module) #: Array[Module]
-      [mod, *inner.select { _1.name&.start_with?("#{mod.name}::") }.flat_map { modules(_1, seen) }]
+      prefix = "#{NAME_OF.bind_call(mod)}::"
+      [mod, *inner.select { NAME_OF.bind_call(_1)&.start_with?(prefix) }.flat_map { modules(_1, seen) }]
     end
   end
 end

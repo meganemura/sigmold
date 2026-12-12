@@ -11,6 +11,7 @@ end
 
 module Tally
   class Plain
+    def self.name: (Integer id) -> String
     def go: () -> Integer
   end
 end

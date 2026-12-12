@@ -2,6 +2,10 @@ module Shelf
   def self.count: () -> Integer
   def self.helper: () -> Integer
 
+  module Label
+    def self.name: (Item item) -> String
+  end
+
   class Item < Data
     attr_reader name: String
   end
