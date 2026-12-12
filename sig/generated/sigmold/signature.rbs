@@ -59,6 +59,11 @@ module Sigmold
     # @rbs entry: Entry
     def own?: (Entry entry) -> bool
 
+    # An override can use an inherited contract. Look up the method on
+    # the child so a private declaration between the two takes precedence.
+    # : (String owner, Symbol method, singleton: bool) -> bool
+    def inherited_public?: (String owner, Symbol method, singleton: bool) -> bool
+
     # The annotations written above a class or module, in every file
     # that opens it.
     #
@@ -91,6 +96,9 @@ module Sigmold
     def private_ids: (String namespace) -> Array[String]
 
     private
+
+    # : (String file) -> bool
+    def own_file?: (String file) -> bool
 
     # @rbs name: String
     # @rbs return: untyped

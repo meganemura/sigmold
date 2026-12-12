@@ -11,4 +11,13 @@ module Shelf
   class Item < Data
     attr_reader name: String
   end
+
+  class Parent
+    def label: () -> Integer
+    def self.size: () -> Integer
+    private def secret: () -> Integer
+  end
+
+  class Child < Parent
+  end
 end

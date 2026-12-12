@@ -65,8 +65,19 @@ module Sigmold
     #
     # @rbs entry: Entry
     def own?(entry) #: bool
-      file = entry.location.to_s.sub(/:\d+\z/, "")
-      @dirs.any? { |dir| (full = File.expand_path(dir)) == File.expand_path(file) || File.expand_path(file).start_with?("#{full}/") }
+      own_file?(entry.location.to_s.sub(/:\d+\z/, ""))
+    end
+
+    # An override can use an inherited contract. Look up the method on
+    # the child so a private declaration between the two takes precedence.
+    #: (String owner, Symbol method, singleton: bool) -> bool
+    def inherited_public?(owner, method, singleton:)
+      name = type_name(owner)
+      definition = singleton ? @builder.build_singleton(name) : @builder.build_instance(name)
+      entry = definition.methods[method]
+      return false unless entry&.public? && entry.defined_in != name
+
+      entry.defs.any? { own_file?(_1.type.location&.buffer&.name.to_s) }
     end
 
     # The annotations written above a class or module, in every file
@@ -132,6 +143,13 @@ module Sigmold
     end
 
     private
+
+    #: (String file) -> bool
+    def own_file?(file)
+      return false if file.empty?
+
+      @dirs.any? { |dir| (full = File.expand_path(dir)) == File.expand_path(file) || File.expand_path(file).start_with?("#{full}/") }
+    end
 
     # @rbs name: String
     # @rbs return: untyped

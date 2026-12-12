@@ -38,7 +38,8 @@ module Sigmold
           ruby = side.public_instance_methods(false).select { (side.instance_method(_1).source_location&.first || "").start_with?(lib) }
           names = entries.map(&:name)
           hidden = names.select { side.private_method_defined?(_1) || side.protected_method_defined?(_1) }
-          (ruby - names - [:initialize]).map { Gap.new(method: "#{owner}#{mark}#{_1}", where: :only_in_lib) } +
+          missing = (ruby - names - [:initialize]).reject { signature.inherited_public?(owner, _1, singleton: mark == ".") }
+          missing.map { Gap.new(method: "#{owner}#{mark}#{_1}", where: :only_in_lib) } +
             hidden.map { Gap.new(method: "#{owner}#{mark}#{_1}", where: :only_in_sig) }
         end
       end

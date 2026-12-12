@@ -15,4 +15,17 @@ module Shelf
   end
 
   Item = Data.define(:name)
+
+  class Parent
+    def label = 1
+    def self.size = 1
+    private def secret = 2
+  end
+
+  class Child < Parent
+    def label = 3
+    def self.size = 3
+    def secret = 4
+    def added = 5
+  end
 end
