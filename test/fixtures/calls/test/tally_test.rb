@@ -16,3 +16,9 @@ class TallyTest < Minitest::Test
     assert_operator counter, :>, Tally::Counter.new
   end
 end
+
+class LabelTest < Minitest::Test
+  def test_label
+    assert_equal "label", Tally::Label.make.to_s
+  end
+end

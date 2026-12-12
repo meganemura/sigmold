@@ -22,3 +22,16 @@ module Tally
     def go = 1
   end
 end
+
+module Tally
+  class Label
+    def inspect = "label"
+    alias to_s inspect
+
+    def self.build = new
+
+    class << self
+      alias make build
+    end
+  end
+end

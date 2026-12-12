@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `calls` credits an alias under the name used by the test, for both instance and class methods.
 - `surface` recognizes an override covered by an inherited public signature in the project. It still reports a new method or a private method made public.
 
 - `surface` finds nested classes and modules even when the namespace defines its own `.constants` or `.const_get`.

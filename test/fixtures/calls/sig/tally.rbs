@@ -15,3 +15,12 @@ module Tally
     def go: () -> Integer
   end
 end
+
+module Tally
+  class Label
+    def inspect: () -> String
+    alias to_s inspect
+    def self.build: () -> Label
+    alias self.make self.build
+  end
+end

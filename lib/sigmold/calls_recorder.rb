@@ -37,7 +37,10 @@ module Sigmold
         next unless path&.start_with?(from)
 
         singleton = made ? true : mod.singleton_class?
-        id = tp.method_id == :initialize && !singleton ? "#{owner}.new" : "#{owner}#{singleton ? '.' : '#'}#{tp.method_id}"
+        # method_id names the original definition, even when the test
+        # chose a different public name through an alias.
+        name = tp.callee_id
+        id = name == :initialize && !singleton ? "#{owner}.new" : "#{owner}#{singleton ? '.' : '#'}#{name}"
         seen[id] ||= "#{path.delete_prefix(Dir.pwd + '/')}:#{where&.lineno}"
       end
       trace.enable
