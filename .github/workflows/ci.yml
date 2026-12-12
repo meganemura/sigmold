@@ -24,6 +24,12 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - run: bundle exec bin/test
+      # The development bundle brings a newer RBS than Ruby 3.3 ships.
+      - name: Check the signature reader with the bundled Ruby 3.3 gems
+        if: matrix.ruby == '3.3'
+        run: |
+          ruby -Ilib test/mold_test.rb --name /test_calls_names/
+          rbs -I sig -r pathname validate
 
   types:
     runs-on: ubuntu-latest

@@ -154,7 +154,8 @@ module Sigmold
     # @rbs name: String
     # @rbs return: untyped
     def type_name(name)
-      Object.const_get(:RBS)::TypeName.parse("::#{name}")
+      # Ruby 3.3 ships RBS 3.4, before TypeName.parse was available.
+      Object.const_get(:RBS)::Namespace.parse("::#{name}").to_type_name
     end
 
     # @rbs entry: untyped
