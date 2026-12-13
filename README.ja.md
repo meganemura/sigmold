@@ -142,7 +142,7 @@ end
 
 ## 必要なもの
 
-Ruby 3.3 以上。
+Ruby 3.4 以上。
 `holes`、`strict`、`check` は Steep の型検査の仕組みを読むので、プロジェクトのバンドルに `steep` が要ります。
 `surface`、`calls`、`gaps` は `rbs` を使います。Steep と一緒に入ります。
 sigmold 自体は実行時の依存を持ちません。

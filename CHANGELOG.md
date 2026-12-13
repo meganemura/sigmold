@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The gem needs Ruby 3.4 or later. Ruby 3.3 is no longer supported.
 - Sigmold reads dependencies from each local signature directory's `manifest.yaml`. The `surface` and `calls` commands still accept extra libraries through `--library`.
 
 - A return value such as `[:yielded, 42]` is preserved in comparisons and generated assertions even when the method also yields to a block.
