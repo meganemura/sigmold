@@ -127,7 +127,7 @@ Code that calls `Sigmold.hole` needs `require "sigmold/hole"`, which loads nothi
 
 ## Requirements
 
-Ruby 3.3 or later. `holes`, `strict`, and `check` read Steep's type check service, so the project needs `steep` in its bundle. `surface`, `calls`, and `gaps` need `rbs`, which comes with Steep. sigmold itself has no runtime dependency.
+Ruby 3.4 or later. `holes`, `strict`, and `check` read Steep's type check service, so the project needs `steep` in its bundle. `surface`, `calls`, and `gaps` need `rbs`, which comes with Steep. sigmold itself has no runtime dependency.
 
 ## License
 
